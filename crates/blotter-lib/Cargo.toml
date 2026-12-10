@@ -1,0 +1,25 @@
+[package]
+name = "blotter-lib"
+version.workspace = true
+description.workspace = true
+documentation.workspace = true
+repository.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+cgmath.workspace = true
+smallvec.workspace = true
+bit-struct.workspace = true
+enum_dispatch.workspace = true
+smallbitvec.workspace = true
+boxcar.workspace = true
+itertools.workspace = true
+flate2.workspace = true
+paste.workspace = true
+
+[lints]
+workspace = true
