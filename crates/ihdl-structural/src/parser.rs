@@ -1,4 +1,5 @@
 ﻿use crate::{
+    ast::{BaseType, Node, NodeData, PortDirection},
     data_types::BitString,
     lexer::{Coordinate, Token, TokenData, TokenData::Module},
 };
@@ -60,93 +61,6 @@ where
     E: extra::ParserExtra<'tokens, I>,
     P: Parser<'tokens, I, NodeData, E> + Clone
 {
-}
-
-pub enum BaseType {
-    Bit
-}
-
-pub enum PortDirection {
-    In,
-    Out,
-    Inout
-}
-
-pub enum NodeData {
-    Error,
-    // ModuleDeclaration(Vec<Rc<str>>),
-    ModuleDeclaration {
-        path: Rc<str>,
-        statements: Vec<Node>
-    },
-    ImportStatement {
-        path: Rc<str>,
-        ident: Rc<str>
-    },
-    SignalName(Rc<str>),
-
-    BaseType(BaseType),
-    PortDirection(PortDirection),
-
-    VectorType {
-        base: Box<Node>,
-        range: Box<Node>
-    },
-
-    Range {
-        from: i64,
-        down_to: i64
-    },
-
-    Port {
-        direction: Box<Node>,
-        ty: Box<Node>,
-        name: Rc<str>
-    },
-
-    Signal {
-        ty: Box<Node>,
-        name: Rc<str>
-    },
-
-    InferredSignal {
-        name: Rc<str>,
-        from: Box<Node>
-    },
-
-    SignalVector {
-        base: Box<Node>,
-        range: Box<Node>
-    },
-
-    Concatenation(Box<Node>, Box<Node>),
-    Aliasing(Box<Node>, Box<Node>),
-    Routing(Box<Node>, Box<Node>),
-
-    Instantiation {
-        name: Rc<str>,
-        template: Rc<str>,
-        generics: Vec<Node>,
-        connections: Vec<Node>
-    },
-
-    Generic {
-        name: Rc<str>,
-        value: i64
-    },
-
-    Connection {
-        name: Rc<str>,
-        to: Box<Node>
-    },
-
-    BitString(BitString),
-    NoConnection
-}
-
-pub struct Node {
-    pub coordinate: Coordinate,
-    pub data: NodeData
 }
 
 macro_rules! rule {

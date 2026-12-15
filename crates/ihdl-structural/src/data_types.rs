@@ -1,4 +1,5 @@
 ﻿use smallbitvec::SmallBitVec;
+use std::fmt::{Display, Formatter};
 
 pub struct BitString {
     pub bits: SmallBitVec,
@@ -62,5 +63,18 @@ impl BitString {
             }
         }
         BitString { bits, dont_care }
+    }
+}
+
+impl Display for BitString {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        for i in (0..self.bits.len()).rev() {
+            if self.dont_care[i] {
+                write!(f, "x")?;
+            } else {
+                write!(f, "{}", if self.bits[i] { 1 } else { 0 })?;
+            }
+        }
+        Ok(())
     }
 }

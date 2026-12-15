@@ -1,21 +1,25 @@
-﻿use crate::parser::{Node, NodeData, ParserState, parse_file};
-use ariadne::{
-    Cache,
-    Color,
-    Config,
-    IndexType,
-    Label,
-    Report,
-    ReportKind,
-    Source};
+﻿use crate::{
+    ast::{Node, NodeData},
+    builtin::BuiltinSet,
+    elaboration::elaborate,
+    lexer::Coordinate,
+    local_lowerer::LocalLoweringContext,
+    module::Module,
+    parser::{ParserState, parse_file},
+    world_builder::BaseWorld,
+};
+use ariadne::{Cache, Color, Config, IndexType, Label, Report, ReportKind, Source};
+use blotter_lib::{World, WorldType};
 use chumsky::extra::SimpleState;
+use ptree::{TreeBuilder, print_tree};
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     fmt::{Debug, Display},
     fs,
     io,
+    marker::PhantomData,
     path::Path,
-    rc::Rc,
+    rc::Rc
 };
 
 #[derive(Default)]
@@ -47,19 +51,44 @@ impl Cache<Rc<str>> for HybridCache {
         Some(id)
     }
 }
-pub struct Project {
+pub struct Project<C: BaseWorld> {
     pub parser_state: ParserState,
-    pub module_definitions: HashMap<Rc<str>, Node>,
-    // pub sources: Vec<(Rc<str>, String)>,
-    pub cache: HybridCache
+    pub module_definitions: HashMap<Rc<str>, Rc<Node>>,
+    pub in_progress: HashSet<Rc<str>>,
+    pub cache: HybridCache, // We have to do templates and what not here
+    pub modules: HashMap<Rc<str>, Rc<Module<C>>>,
+    d: PhantomData<C>
 }
 
-impl Project {
+#[derive(Debug, Clone, Copy)]
+pub enum ModuleImportError {
+    ModuleNotFound,
+    CircularDependency
+}
+
+pub struct CircularDependency {
+    pub name: Rc<str>,
+    pub import_path: Vec<Coordinate>
+}
+
+impl<C: BaseWorld> Project<C> {
     pub fn new() -> Self {
         Self {
             parser_state: SimpleState(Default::default()),
             module_definitions: HashMap::new(),
-            cache: HybridCache::default()
+            in_progress: Default::default(),
+            cache: HybridCache::default(),
+            modules: Default::default(),
+            d: PhantomData
+        }
+    }
+
+    pub fn add_builtins<B: BuiltinSet<C>>(&mut self) {
+        for b in B::create() {
+            self.modules.insert(
+                self.parser_state.intern(b.path()),
+                Rc::new(Module::Builtin(b))
+            );
         }
     }
 
@@ -78,7 +107,7 @@ impl Project {
                     coordinate: _,
                     data: NodeData::ModuleDeclaration { path, .. }
                 } => {
-                    self.module_definitions.insert(path.clone(), x);
+                    self.module_definitions.insert(path.clone(), Rc::new(x));
                     Ok(())
                 }
                 // Anything else would be an error
@@ -115,7 +144,7 @@ impl Project {
                     coordinate: _,
                     data: NodeData::ModuleDeclaration { path, statements }
                 } => {
-                    self.module_definitions.insert(path.clone(), x);
+                    self.module_definitions.insert(path.clone(), Rc::new(x));
                     Ok(())
                 }
                 // Anything else would be an error
@@ -138,6 +167,75 @@ impl Project {
                 }
                 Ok(())
             }
+        }
+    }
+
+    pub fn dump_all(&mut self) {
+        let mut tree = TreeBuilder::new("Project".to_string());
+        for module in self.module_definitions.values() {
+            module.build_tree(&mut tree)
+        }
+        print_tree(&tree.build()).unwrap();
+    }
+
+    // The reason for the weird interface is to bubble up all circular imports such that they can
+    // have notes on exactly where they were imported in the stream
+    pub(crate) fn resolve_module(
+        &mut self,
+        name: Rc<str>
+    ) -> (
+        Result<Rc<Module<C>>, ModuleImportError>,
+        Vec<CircularDependency>
+    ) {
+        if let Some(result) = self.modules.get(&name) {
+            return (Ok(result.clone()), Vec::new());
+        }
+        if !self.module_definitions.contains_key(&name) {
+            return (Err(ModuleImportError::ModuleNotFound), Vec::new());
+        }
+
+        if self.in_progress.contains(&name) {
+            return (Err(ModuleImportError::CircularDependency), Vec::new());
+        }
+        self.in_progress.insert(name.clone());
+        let (res, circ_deps) = LocalLoweringContext::lower(
+            self,
+            Rc::clone(self.module_definitions.get(&name).unwrap()),
+            Rc::clone(&name)
+        );
+        self.modules.insert(name.clone(), Rc::clone(&res));
+        self.in_progress.remove(&name);
+        (Ok(res), circ_deps)
+    }
+
+    pub fn logically_lower_module(&mut self, name: Rc<str>) -> Result<(), ModuleImportError> {
+        let (res, _) = self.resolve_module(name);
+        match res {
+            Ok(_) => Ok(()),
+            Err(e) => Err(e)
+        }
+    }
+
+    pub fn dump_lowered_modules(&self) {
+        for (k, v) in self
+            .modules
+            .iter()
+            .filter(|(_, v)| matches!(v.as_ref(), Module::Structural(_)))
+        {
+            println!("{k}");
+            v.dump();
+        }
+    }
+
+    pub fn elaborate_module(
+        &mut self,
+        name: Rc<str>,
+        to: WorldType
+    ) -> Result<World<C>, ModuleImportError> {
+        let (res, _) = self.resolve_module(name);
+        match res {
+            Ok(m) => Ok(elaborate(self, m, to)),
+            Err(e) => Err(e)
         }
     }
 }

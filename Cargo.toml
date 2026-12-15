@@ -2,6 +2,10 @@
 resolver = "3"
 members = ["crates/*"]
 
+[profile.dev]
+debug = "full"
+opt-level = 0
+
 [workspace.package]
 version = "0.1.0"
 description = ""
@@ -49,3 +53,5 @@ paste = "1.0.15"
 ariadne = "0.6.0"
 chumsky = "1.0.0-alpha.8"
 logos = "0.16.2"
+ptree = "0.5.2"
+blotter-lib = { path = "crates/blotter-lib" }

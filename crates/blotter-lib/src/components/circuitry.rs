@@ -1,10 +1,12 @@
-﻿use bit_struct::u15;
+﻿use crate::{
+    Pin,
+    PinType::Input,
+    components::{ComponentInterface, InputLink},
+    custom_data_builder::CustomDataBuilder,
+};
+use bit_struct::u15;
 use smallbitvec::SmallBitVec;
-use smallvec::{smallvec, SmallVec};
-use crate::components::{ComponentInterface, InputLink};
-use crate::custom_data_builder::CustomDataBuilder;
-use crate::Pin;
-use crate::PinType::Input;
+use smallvec::{SmallVec, smallvec};
 
 #[derive(Default)]
 pub struct Inverter;
@@ -93,8 +95,9 @@ impl ComponentInterface for Delayer {
         "MHG.Delayer"
     }
 
-    fn custom_data(&self) -> SmallVec<[u8;16]> {
-        // We make sure to use all the sorted data, and since this is 2 i32s, it should easily output in order
+    fn custom_data(&self) -> SmallVec<[u8; 16]> {
+        // We make sure to use all the sorted data, and since this is 2 i32s, it should easily
+        // output in order
         CustomDataBuilder::default()
             .with("DelayLengthInTicks", self.delay_in_ticks)
             .with("DelayCounter", self.delay_counter)
@@ -102,7 +105,10 @@ impl ComponentInterface for Delayer {
     }
 
     fn initial_state(&self, input_state: SmallBitVec) -> SmallBitVec {
-        SmallBitVec::from_elem(1, (self.delay_counter >= self.delay_in_ticks) && input_state.all_true())
+        SmallBitVec::from_elem(
+            1,
+            (self.delay_counter >= self.delay_in_ticks) && input_state.all_true()
+        )
     }
 }
 
@@ -114,7 +120,6 @@ impl DLatch {
 }
 
 impl ComponentInterface for DLatch {
-
     fn num_inputs(&self) -> u16 {
         2
     }
@@ -130,14 +135,13 @@ impl ComponentInterface for DLatch {
     fn initial_state(&self, input_state: SmallBitVec) -> SmallBitVec {
         if Self::CLOCK_PIN.get(&input_state) {
             SmallBitVec::from_elem(1, Self::DATA_PIN.get(&input_state))
-        }
-        else {
+        } else {
             SmallBitVec::from_elem(1, self.0)
         }
     }
 }
 
-/* We are always going to assume randomizers start off stopped */
+// We are always going to assume randomizers start off stopped
 #[derive(Default)]
 pub struct Randomizer;
 
@@ -159,7 +163,7 @@ impl ComponentInterface for Randomizer {
     }
 }
 
-#[derive(Default,Debug)]
+#[derive(Default, Debug)]
 pub struct Relay(pub bool);
 
 impl Relay {
@@ -178,15 +182,20 @@ impl ComponentInterface for Relay {
     fn id(&self) -> &'static str {
         "MHG.Relay"
     }
-    fn initial_state(&self, input_state: SmallBitVec) -> SmallBitVec { Default::default() }
+    fn initial_state(&self, input_state: SmallBitVec) -> SmallBitVec {
+        Default::default()
+    }
 
-    // A 2 way linked input means that they will share a circuit state, I don't think this is an issue
+    // A 2 way linked input means that they will share a circuit state, I don't think this is an
+    // issue
     fn linked_inputs(&self) -> SmallVec<[InputLink; 1]> {
-        if self.0
-        {
-            smallvec![ InputLink::new(false, u15::new(Self::FROM_PIN.index()).unwrap(), u15::new(Self::TO_PIN.index()).unwrap() ) ]
-        }
-        else {
+        if self.0 {
+            smallvec![InputLink::new(
+                false,
+                u15::new(Self::FROM_PIN.index()).unwrap(),
+                u15::new(Self::TO_PIN.index()).unwrap()
+            )]
+        } else {
             Default::default()
         }
     }
@@ -219,16 +228,16 @@ impl ComponentInterface for FastBuffer {
         0
     }
     fn id(&self) -> &'static str {
-        "MHG.FastBuffer"
+        "MHG.Buffer"
     }
 
     fn initial_state(&self, input_state: SmallBitVec) -> SmallBitVec {
         Default::default()
     }
 
-    fn linked_inputs(&self) -> SmallVec<[InputLink;1]> {
-        // A one way linked input means that when setting the output of this circuit, it gets immediately copied
-        smallvec! [ InputLink::new(true, u15!(0), u15!(1)) ]
+    fn linked_inputs(&self) -> SmallVec<[InputLink; 1]> {
+        // A one way linked input means that when setting the output of this circuit, it gets
+        // immediately copied
+        smallvec![InputLink::new(true, u15!(0), u15!(1))]
     }
 }
-

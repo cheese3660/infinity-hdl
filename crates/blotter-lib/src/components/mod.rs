@@ -1,16 +1,13 @@
-﻿use std::cell::{Ref, RefMut, RefCell};
-use bit_struct::{bit_struct, u15};
+﻿use crate::{component_store, data_types::Version};
+use bit_struct::u15;
 use smallbitvec::SmallBitVec;
 use smallvec::SmallVec;
-use crate::data_types::Version;
-use paste::paste;
-use crate::component_store;
 
+pub mod cheese_util;
 pub mod circuitry;
 pub mod input;
-pub mod output;
 pub mod miscellaneous;
-pub mod cheese_util;
+pub mod output;
 pub mod store;
 
 bit_struct::bit_struct! {
@@ -28,13 +25,19 @@ pub trait ComponentInterface {
 
     fn id(&self) -> &'static str;
 
-    fn custom_data(&self) -> SmallVec<[u8;16]> { Default::default() }
+    fn custom_data(&self) -> SmallVec<[u8; 16]> {
+        Default::default()
+    }
 
     fn initial_state(&self, input_state: SmallBitVec) -> SmallBitVec;
 
-    fn linked_inputs(&self) -> SmallVec<[InputLink;1]> { Default::default() }
+    fn linked_inputs(&self) -> SmallVec<[InputLink; 1]> {
+        Default::default()
+    }
 
-    fn mod_info(&self) -> Option<(&'static str,Version)> { None }
+    fn mod_info(&self) -> Option<(&'static str, Version)> {
+        None
+    }
 }
 
 component_store! {
@@ -45,6 +48,7 @@ component_store! {
             Randomizer(circuitry::Randomizer),
             Buffer(circuitry::Buffer),
             FastBuffer(circuitry::FastBuffer),
+            Relay(circuitry::Relay),
 
             Peg(miscellaneous::Peg),
             ThroughPeg(miscellaneous::ThroughPeg),
@@ -84,6 +88,7 @@ component_store! {
             Randomizer(circuitry::Randomizer),
             Buffer(circuitry::Buffer),
             FastBuffer(circuitry::FastBuffer),
+            Relay(circuitry::Relay),
 
             Peg(miscellaneous::Peg),
             ThroughPeg(miscellaneous::ThroughPeg),

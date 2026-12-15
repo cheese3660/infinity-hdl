@@ -7,3 +7,5 @@
 
 ### Rust ICEs ###
 rustc-ice-*
+
+.cargo/

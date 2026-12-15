@@ -108,8 +108,8 @@ pub enum TokenData<'src> {
     Comma,
     #[token(".")]
     Dot,
-    #[regex(r"[+-]?[0-9]+", |lex| lex.slice().parse().map_err(|_| LexError::InvalidInteger))]
-    Number(i64),
+    #[regex(r"[0-9]+", |lex| lex.slice().parse().map_err(|_| LexError::InvalidInteger))]
+    Number(u16),
     #[regex(r"b'[01xX_]+'", |lex| {
         let s = lex.slice();
         &s[2..s.len() - 1]
@@ -202,7 +202,7 @@ impl chumsky::span::Span for Coordinate {
         Self {
             filename: context,
             start: range.start,
-            length: range.end - range.start
+            length: range.end.saturating_sub(range.start)
         }
     }
 

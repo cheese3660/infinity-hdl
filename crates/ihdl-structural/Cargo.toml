@@ -16,6 +16,10 @@ anyhow.workspace = true
 chumsky.workspace = true
 logos.workspace = true
 smallbitvec.workspace = true
+ptree.workspace = true
+blotter-lib.workspace = true
+cgmath.workspace = true
+smallvec.workspace = true
 
 [lints]
 workspace = true

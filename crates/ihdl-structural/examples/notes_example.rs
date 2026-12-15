@@ -1,7 +1,8 @@
-﻿use ihdl_structural::project::Project;
+﻿use blotter_lib::components::VanillaStore;
+use ihdl_structural::{builtin::circuitry::CircuitryBuiltins, project::Project};
 
 const MODULE: &str = r#"module Full.Module.Name;
-import builtin.AndGate as AndGate;
+import MHG.AndGate as AndGate;
 
 port in InSignals: bit[5:0]; // Bit is the only data type in structural IHDL, with inout/in/out being mostly decorative
 port out OutSignals: bit[2:0];
@@ -29,6 +30,7 @@ C: AndGate<InputCount := 2>(
     Out := OutSignals[0]
 );"#;
 fn main() {
-    let mut project = Project::new();
+    let mut project: Project<VanillaStore> = Project::new();
+    project.add_builtins::<CircuitryBuiltins>();
     project.ingest_builtin("Name.sihdl", MODULE).unwrap();
 }
