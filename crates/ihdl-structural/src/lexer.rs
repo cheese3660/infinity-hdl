@@ -86,6 +86,8 @@ pub enum TokenData<'src> {
     Colon,
     #[token(":=")]
     Assign,
+    #[token("=>")]
+    Drive,
     #[token("[")]
     LBracket,
     #[token("]")]
@@ -145,6 +147,7 @@ impl<'src> fmt::Display for TokenData<'src> {
             TokenData::InOut => write!(f, "inout"),
             TokenData::Colon => write!(f, ":"),
             TokenData::Assign => write!(f, ":="),
+            TokenData::Drive => write!(f, "=>"),
             TokenData::LBracket => write!(f, "["),
             TokenData::RBracket => write!(f, "]"),
             TokenData::LParen => write!(f, "("),

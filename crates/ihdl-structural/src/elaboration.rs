@@ -195,46 +195,41 @@ impl<'a, C: BaseWorld> ElaborationContext<'a, C> {
                 let mut to_join_vec = Vec::new();
 
                 for net in structural.local_nets.iter() {
-                    // // Let's first check if it should join
-                    // if net.iter().any(|x| matches!(x, LocalNetMember::One)) {
-                    // }
-                    // First let's check if we should even allocate a global net for this
-                    if net.iter().any(|x| match x {
-                        LocalNetMember::Port { .. } => false,
-                        LocalNetMember::Instance { name, port, bit } => {
-                            // We don't need a global net for joining on None
-                            !matches!(instance_ports_map[name][port][*bit as usize], None)
-                        }
-                        LocalNetMember::One => true
-                    }) {
-                        // Okay, we should be allocating a global member for this
-                        // The only purpose of which really is to have an "ID" to merge everything
-                        // into...
-                        let global_id = GlobalNetId(self.netlist.len());
-                        let global_net = HashSet::new();
-                        for v in net.iter() {
-                            match v {
-                                LocalNetMember::Port { name, bit } => {
-                                    // result_map[name][*bit as usize] = Some(global_id);
-                                    result_map
-                                        .entry(Rc::clone(name))
+                    // Okay, we should be allocating a global member for this
+                    // The only purpose of which really is to have an "ID" to merge everything
+                    // into...
+                    let global_id = GlobalNetId(self.netlist.len());
+                    let mut global_net = HashSet::new();
+                    for v in net.iter() {
+                        match v {
+                            LocalNetMember::Port { name, bit } => {
+                                // result_map[name][*bit as usize] = Some(global_id);
+                                result_map
+                                    .entry(Rc::clone(name))
+                                    .and_modify(|v| v[*bit as usize] = Some(global_id));
+                            }
+                            LocalNetMember::Instance { name, port, bit } => {
+                                join_map.entry(Rc::clone(name)).and_modify(|instance| {
+                                    instance
+                                        .entry(Rc::clone(port))
                                         .and_modify(|v| v[*bit as usize] = Some(global_id));
-                                }
-                                LocalNetMember::Instance { name, port, bit } => {
-                                    join_map.entry(Rc::clone(name)).and_modify(|instance| {
-                                        instance
-                                            .entry(Rc::clone(port))
-                                            .and_modify(|v| v[*bit as usize] = Some(global_id));
-                                    });
-                                }
-                                LocalNetMember::One => {
-                                    from_join_vec.push(Some(global_id));
-                                    to_join_vec.push(Some(GlobalNetId(0)));
-                                }
+                                });
+                            }
+                            LocalNetMember::One => {
+                                from_join_vec.push(Some(global_id));
+                                to_join_vec.push(Some(GlobalNetId(0)));
+                            }
+                            LocalNetMember::InstanceMulti { name, port, bit } => {
+                                let old_id = instance_ports_map[name][port][*bit as usize];
+                                // Safe to assert because we are directly connecting to builtin
+                                // components only here
+                                let Some(old_id) = old_id else { unreachable!() };
+                                // And now we copy the old state into this state
+                                global_net.extend(&self.netlist[old_id.0]);
                             }
                         }
-                        self.netlist.push(global_net)
                     }
+                    self.netlist.push(global_net)
                 }
 
                 // Now we set up the vectors that we are atomically merging together
@@ -657,7 +652,8 @@ pub fn elaborate<C: BaseWorld>(
             .map(|(comp, _)| world.get_info(*comp).position)
             .collect();
 
-        for wire in prim_mst(inputs.as_slice(), input_positions.as_slice()) {
+        let edges = prim_mst(inputs.as_slice(), input_positions.as_slice());
+        for wire in edges {
             world.connect(
                 wire.from_component,
                 wire.from_pin,

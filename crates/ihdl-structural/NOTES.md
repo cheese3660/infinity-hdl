@@ -2,7 +2,8 @@
 
 This is the base "structural" layer of Infinity HDL, what actually describes Entities on a core level
 
-In this form, each module is compiled down to a file that is like the following 
+In this form, each module is compiled down to a file that is like the following
+
 ```
 module Full.Module.Name;
 import builtin.AndGate as AndGate;
@@ -36,12 +37,14 @@ C: AndGate<InputCount := 2>(
 ```
 
 The basic operators of structural infinity hdl (s-ihdl) are as follows:
+
 ```
 .. - concat 2 signals to make one larger signal
 || - alias 2 signals together such that they are the same for the purposes of everywhere they go - this can be implemented using a peg or direct connections when formed into the world
 ```
 
 So this then makes the grammar of s-ihdl very simple
+
 ```
 Module := ModuleDeclaration ModuleStatement*;
 
@@ -87,7 +90,7 @@ GenericParameter := IDENT ':=' NUMBER ;
 
 ConnectionList := '(' (Connection (',' Connection)*)? ')' ;
 
-Connection := IDENT ':=' SignalExpression ;
+Connection := IDENT (':=' | '=>') SignalExpression ; // => is meant specifically for builtin component outputs that opt into it and it means create a separate net (allowing fo
 
 Path := IDENT ('.' IDENT)*;
 

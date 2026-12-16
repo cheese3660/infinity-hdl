@@ -1,5 +1,5 @@
 ﻿use crate::{
-    ast::{BaseType, Node, NodeData, PortDirection},
+    ast::{BaseType, ConnectionType, Node, NodeData, PortDirection},
     data_types::BitString,
     lexer::{Coordinate, Token, TokenData, TokenData::Module},
 };
@@ -289,10 +289,14 @@ where
     rule!(
         connection = ident
             .clone()
-            .then_ignore(just(TokenData::Assign))
+            .then(select!(
+                TokenData::Assign => ConnectionType::SingleNet,
+                TokenData::Drive => ConnectionType::MultiNet,
+            ))
             .then(signal_expression.clone())
-            .map(|(name, to)| NodeData::Connection {
+            .map(|((name, ty), to)| NodeData::Connection {
                 name,
+                ty,
                 to: Box::new(to)
             })
             .labelled("connection")
@@ -302,6 +306,7 @@ where
     rule!(
         connection_list = connection
             .separated_by(just(TokenData::Comma))
+            .allow_trailing()
             .collect::<Vec<_>>()
             .delimited_by(just(TokenData::LParen), just(TokenData::RParen))
             .labelled("connection list")
@@ -321,6 +326,7 @@ where
         generic_list = generic
             .clone()
             .separated_by(just(TokenData::Comma))
+            .allow_trailing()
             .collect::<Vec<_>>()
             .delimited_by(just(TokenData::LTrig), just(TokenData::RTrig))
             .labelled("generic list")

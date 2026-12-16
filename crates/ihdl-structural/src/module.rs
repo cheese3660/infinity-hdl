@@ -95,7 +95,10 @@ impl<C: BaseWorld> Module<C> {
                             LocalNetMember::Instance { name, port, bit } => {
                                 println!("      {name}.{port}[{bit}]")
                             }
-                            LocalNetMember::One => println!("      '1'")
+                            LocalNetMember::One => println!("      '1'"),
+                            LocalNetMember::InstanceMulti { name, port, bit } => {
+                                println!("      {name}.{port}[{bit}] (multi)")
+                            }
                         }
                     }
                 }

@@ -596,7 +596,7 @@ where
     C::Item: From<Buffer>
 {
     fn path(&self) -> &'static str {
-        "MHG.BufferWithOutput"
+        "MHG.Buffer"
     }
 
     fn resolve_ports(
@@ -694,6 +694,10 @@ where
 
     fn port_id(&self, generics: &HashMap<Rc<str>, u16>, port: &str) -> u16 {
         if port == "In" { 0 } else { 1 }
+    }
+
+    fn disable_multiout(&self) -> bool {
+        true
     }
 }
 

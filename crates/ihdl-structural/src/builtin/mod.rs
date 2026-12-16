@@ -32,6 +32,11 @@ where
     // Returns the Component and Pin of a given address
     fn address(&self, generics: &HashMap<Rc<str>, u16>, port: u16, bit: u16) -> (i32, Pin);
     fn port_id(&self, generics: &HashMap<Rc<str>, u16>, port: &str) -> u16;
+
+    // Whether this component should block "=>" driving
+    fn disable_multiout(&self) -> bool {
+        false
+    }
 }
 
 pub trait BuiltinSet<C: BaseWorld>: 'static {

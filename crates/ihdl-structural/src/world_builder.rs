@@ -126,7 +126,7 @@ impl GridPlacement {
             .iter()
             .map(|x| x.0.max(x.1))
             .max()
-            .unwrap()
+            .unwrap_or(0)
             .max(9 /* Let's target 9 cell squares as a minimum */);
         let mut cells_x = 1;
         let mut cells_z = 1;
@@ -157,11 +157,10 @@ impl GridPlacement {
 
             if !found {
                 cell.clear();
-                if cell_x + 1 < cells_x {
-                    cell_x += 1;
-                } else if cell_z + 1 < cells_z {
-                    cell_x = 0;
+                if cells_x > cells_z && cell_z + 1 < cells_z {
                     cell_z += 1;
+                } else if cells_z >= cells_x && cell_x + 1 < cells_x {
+                    cell_x += 1;
                 } else if cells_x <= cells_z {
                     cell_x = cells_x;
                     cell_z = 0;

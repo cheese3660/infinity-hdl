@@ -1,0 +1,13 @@
+﻿This is a frontend specifically meant for compiling structural IHDL files, it uses a toml format of the form
+
+[source]
+include = ["src/**/**.sihdl"]
+exclude = []
+
+[options]
+world_type="Vanilla"
+
+[targets.main]
+module="Main"
+target_type="World"
+output="./main.logicworld"

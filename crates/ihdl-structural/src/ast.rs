@@ -22,6 +22,12 @@ pub enum PortDirection {
     Inout
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum ConnectionType {
+    SingleNet,
+    MultiNet
+}
+
 impl Display for PortDirection {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match *self {
@@ -97,7 +103,8 @@ pub enum NodeData {
 
     Connection {
         name: Rc<str>,
-        to: Box<Node>
+        to: Box<Node>,
+        ty: ConnectionType
     },
 
     BitString(BitString),
@@ -225,8 +232,14 @@ impl Node {
             NodeData::Generic { name, value } => {
                 tree.add_empty_child(format!("Generic({name} := {value})"));
             }
-            NodeData::Connection { name, to } => {
-                tree.begin_child(format!("Connection({name})"));
+            NodeData::Connection { name, to, ty } => {
+                tree.begin_child(format!(
+                    "Connection({name},{})",
+                    match ty {
+                        ConnectionType::SingleNet => "single-net",
+                        ConnectionType::MultiNet => "multi-net"
+                    }
+                ));
                 to.build_tree(tree);
                 tree.end_child();
             }

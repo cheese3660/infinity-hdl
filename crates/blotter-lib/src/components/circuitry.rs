@@ -211,7 +211,7 @@ impl ComponentInterface for Buffer {
         1
     }
     fn id(&self) -> &'static str {
-        "MHG.BufferWithOutput"
+        "MHG.Buffer_WithOutput"
     }
     fn initial_state(&self, input_state: SmallBitVec) -> SmallBitVec {
         input_state.clone()

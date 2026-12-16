@@ -1,5 +1,5 @@
 ﻿use crate::{
-    ast::{Node, NodeData},
+    ast::{ConnectionType, Node, NodeData, PortDirection},
     lexer::Coordinate,
     module::{GenericResolutionError, Module, StructuralModule, StructuralPort},
     netlist::{LocalNetId, LocalNetMember},
@@ -420,7 +420,7 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                         let in_range_downto = down_to.min((b.len() - 1) as u16);
                         let in_range_from = from.min((b.len() - 1) as u16);
                         let mut subvec =
-                            b[in_range_from as usize..=in_range_from as usize].to_vec();
+                            b[in_range_downto as usize..=in_range_from as usize].to_vec();
                         while subvec.len() < ((from - down_to) + 1) as usize {
                             subvec.push(None);
                         }
@@ -439,9 +439,9 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                 let rhs_handled = self.handle_expression(rhs, None);
 
                 match (lhs_handled, rhs_handled) {
-                    (Some(mut a), Some(b)) => {
-                        a.extend(b);
-                        Some(a)
+                    (Some(a), Some(mut b)) => {
+                        b.extend(a);
+                        Some(b)
                     }
                     (Some(mut a), None) => match target_size {
                         Some(ts) => {
@@ -867,18 +867,39 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                 // Now that we've printed all the generic errors, let's set up the ports
                 let port_map = ports
                     .iter()
-                    .map(|spec| (Rc::from(spec.name), spec.width))
+                    .map(|spec| (Rc::from(spec.name), (spec.direction, spec.width)))
                     .collect::<HashMap<Rc<str>, _>>();
                 let mut already_connected: HashMap<Rc<str>, Coordinate> = HashMap::new();
                 for connection in connections.iter() {
                     let NodeData::Connection {
                         name: port_name,
-                        to
+                        to,
+                        ty
                     } = &connection.data
                     else {
                         unreachable!()
                     };
-                    if let Some(old_loc) = already_connected.get(port_name) {
+                    if *ty == ConnectionType::MultiNet && builtin.disable_multiout() {
+                        Report::build(ReportKind::Error, connection.coordinate.clone())
+                            .with_config(Config::new().with_index_type(IndexType::Byte))
+                            .with_message("Unexpected-multinet connection!")
+                            .with_label(
+                                Label::new(connection.coordinate.clone())
+                                    .with_message(format!(
+                                        "'{}' does not support multi-net connections",
+                                        builtin.path()
+                                    ))
+                                    .with_color(Color::Red)
+                            )
+                            .finish()
+                            .eprint(&mut self.project.cache)
+                            .unwrap();
+                        continue;
+                    }
+
+                    if let Some(old_loc) = already_connected.get(port_name)
+                        && *ty != ConnectionType::MultiNet
+                    {
                         // Throw an error here
                         Report::build(ReportKind::Error, connection.coordinate.clone())
                             .with_config(Config::new().with_index_type(IndexType::Byte))
@@ -901,9 +922,16 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                             .unwrap();
                         continue;
                     }
-                    already_connected.insert(port_name.clone(), connection.coordinate.clone());
+                    // If this is a multinet connection but it is the first connection - just treat
+                    // it like it's a normal connection
+                    let first_connection = if let None = already_connected.get(port_name) {
+                        already_connected.insert(port_name.clone(), connection.coordinate.clone());
+                        true
+                    } else {
+                        false
+                    };
 
-                    let Some(expected_size) = port_map.get(port_name) else {
+                    let Some((dir, expected_size)) = port_map.get(port_name) else {
                         Report::build(ReportKind::Error, connection.coordinate.clone())
                             .with_config(Config::new().with_index_type(IndexType::Byte))
                             .with_message("Unknown port")
@@ -920,6 +948,25 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                             .unwrap();
                         continue;
                     };
+
+                    if *ty == ConnectionType::MultiNet && *dir != PortDirection::Out {
+                        Report::build(ReportKind::Error, connection.coordinate.clone())
+                            .with_config(Config::new().with_index_type(IndexType::Byte))
+                            .with_message("Unexpected multi-net connection!")
+                            .with_label(
+                                Label::new(connection.coordinate.clone())
+                                    .with_message(format!(
+                                        "'{port_name}' is not an out port fror '{}' therefore it \
+                                         cannot be a multinet connection",
+                                        builtin.path()
+                                    ))
+                                    .with_color(Color::Red)
+                            )
+                            .finish()
+                            .eprint(&mut self.project.cache)
+                            .unwrap();
+                        continue;
+                    }
 
                     // Now let's actually get the signal vector we are being connected to
                     let vec = self
@@ -955,10 +1002,19 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                     // netlist
                     for (pin, member) in vec.iter().enumerate() {
                         if let Some(id) = *member {
-                            self.local_nets[id.0].push(LocalNetMember::Instance {
-                                name: Rc::clone(name),
-                                port: Rc::clone(port_name),
-                                bit: pin as u16
+                            // Handle multi-net connections here
+                            self.local_nets[id.0].push(if first_connection {
+                                LocalNetMember::Instance {
+                                    name: Rc::clone(name),
+                                    port: Rc::clone(port_name),
+                                    bit: pin as u16
+                                }
+                            } else {
+                                LocalNetMember::InstanceMulti {
+                                    name: Rc::clone(name),
+                                    port: Rc::clone(port_name),
+                                    bit: pin as u16
+                                }
                             })
                         }
                     }
@@ -992,11 +1048,30 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                 for connection in connections.iter() {
                     let NodeData::Connection {
                         name: port_name,
-                        to
+                        to,
+                        ty
                     } = &connection.data
                     else {
                         unreachable!()
                     };
+                    if *ty == ConnectionType::MultiNet {
+                        Report::build(ReportKind::Error, connection.coordinate.clone())
+                            .with_config(Config::new().with_index_type(IndexType::Byte))
+                            .with_message("Unexpected multi-net connection")
+                            .with_label(
+                                Label::new(connection.coordinate.clone())
+                                    .with_message(
+                                        "User-defined components don't support multi-net \
+                                         connections"
+                                    )
+                                    .with_color(Color::Red)
+                            )
+                            .finish()
+                            .eprint(&mut self.project.cache)
+                            .unwrap();
+                        continue;
+                    }
+
                     if let Some(old_loc) = already_connected.get(port_name) {
                         // Throw an error here
                         Report::build(ReportKind::Error, connection.coordinate.clone())

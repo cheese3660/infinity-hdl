@@ -15,6 +15,13 @@ pub enum LocalNetMember {
         port: Rc<str>,
         bit: u16
     },
+    // Meant to not join the same net as other instance members, only allowed on builtin
+    // components in SIHDL
+    InstanceMulti {
+        name: Rc<str>,
+        port: Rc<str>,
+        bit: u16
+    },
     // Notes that this is a "one" net, id est, it is always driven high
     One
 }

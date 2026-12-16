@@ -8,6 +8,7 @@ use crate::{
 };
 use cgmath::Quaternion;
 use itertools::Itertools;
+use serde::{Deserialize, Serialize};
 use smallbitvec::SmallBitVec;
 use std::{
     collections::{HashMap, HashSet, VecDeque},
@@ -115,7 +116,7 @@ pub struct ComponentInfo {
     pub rotation: Quaternion<f32>
 }
 
-#[derive(Debug, Default, Eq, PartialEq, Clone, Hash, Copy)]
+#[derive(Debug, Default, Eq, PartialEq, Clone, Hash, Copy, Serialize, Deserialize)]
 pub enum WorldType {
     #[default]
     World,
