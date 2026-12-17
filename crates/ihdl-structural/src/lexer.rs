@@ -1,11 +1,7 @@
 ﻿use ariadne::Span;
+use ihdl_common::Located;
 use logos::{Lexer, Logos, Skip};
-use std::{
-    fmt,
-    fmt::{Display, Formatter},
-    ops::Range,
-    rc::Rc
-};
+use std::{fmt, fmt::Formatter};
 
 fn skip_nested_comment<'src>(lex: &mut Lexer<'src, TokenData<'src>>) -> Result<Skip, LexError> {
     let mut depth = 1;
@@ -168,62 +164,4 @@ impl<'src> fmt::Display for TokenData<'src> {
     }
 }
 
-#[derive(Debug, PartialEq, Eq, Clone)]
-pub struct Coordinate {
-    pub filename: Rc<str>,
-    pub start: usize,
-    pub length: usize
-}
-
-impl Display for Coordinate {
-    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        write!(f, "{}:{}", self.filename, self.start)
-    }
-}
-
-impl Span for Coordinate {
-    type SourceId = Rc<str>;
-
-    fn source(&self) -> &Self::SourceId {
-        &self.filename
-    }
-
-    fn start(&self) -> usize {
-        self.start
-    }
-
-    fn end(&self) -> usize {
-        self.length + self.start
-    }
-}
-
-impl chumsky::span::Span for Coordinate {
-    type Context = Rc<str>;
-    type Offset = usize;
-
-    fn new(context: Self::Context, range: Range<Self::Offset>) -> Self {
-        Self {
-            filename: context,
-            start: range.start,
-            length: range.end.saturating_sub(range.start)
-        }
-    }
-
-    fn context(&self) -> Self::Context {
-        self.filename.clone()
-    }
-
-    fn start(&self) -> Self::Offset {
-        self.start
-    }
-
-    fn end(&self) -> Self::Offset {
-        self.length + self.start
-    }
-}
-
-#[derive(Debug, PartialEq, Clone)]
-pub struct Token<'src> {
-    pub coordinate: Coordinate,
-    pub data: TokenData<'src>
-}
+pub type Token<'src> = Located<TokenData<'src>>;

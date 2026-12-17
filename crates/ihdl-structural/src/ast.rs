@@ -1,4 +1,5 @@
-﻿use crate::{data_types::BitString, lexer::Coordinate};
+﻿use crate::data_types::BitString;
+use ihdl_common::Located;
 use ptree::TreeBuilder;
 use std::{fmt::Display, rc::Rc};
 
@@ -111,28 +112,36 @@ pub enum NodeData {
     NoConnection
 }
 
-pub struct Node {
-    pub coordinate: Coordinate,
-    pub data: NodeData
+// pub struct Node {
+//     pub coordinate: Coordinate,
+//     pub data: NodeData
+// }
+
+pub type Node = Located<NodeData>;
+
+pub trait NodeExtensions {
+    fn print_tree(&self);
+    fn to_tree_string(&self) -> String;
+    fn build_tree(&self, tree: &mut TreeBuilder);
 }
 
-impl Node {
-    pub fn print_tree(&self) {
+impl NodeExtensions for Node {
+    fn print_tree(&self) {
         let mut tree = TreeBuilder::new(String::new());
-        self.build_tree(&mut tree);
+        NodeExtensions::build_tree(self, &mut tree);
         ptree::print_tree(&tree.build()).unwrap();
     }
 
-    pub fn to_tree_string(&self) -> String {
+    fn to_tree_string(&self) -> String {
         let mut tree = TreeBuilder::new(String::new());
-        self.build_tree(&mut tree);
+        NodeExtensions::build_tree(self, &mut tree);
         let mut buf = Vec::new();
         ptree::write_tree(&tree.build(), &mut buf).unwrap();
         String::from_utf8(buf).unwrap()
     }
 
-    pub fn build_tree(&self, tree: &mut TreeBuilder) {
-        match &self.data {
+    fn build_tree(&self, tree: &mut TreeBuilder) {
+        match &self.value {
             NodeData::Error => {
                 tree.add_empty_child("<error>".to_owned());
             }

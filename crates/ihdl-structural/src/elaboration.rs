@@ -144,12 +144,12 @@ impl<'a, C: BaseWorld> ElaborationContext<'a, C> {
                 // But honestly, this isn't needed just yet
                 let interned = self.intern_generics(generics);
                 self.instances.push((Rc::clone(module), interned));
-                let (ports, _) = builtin.resolve_ports(generics);
+                let (ports, _) = builtin.resolve_ports(generics, &self.project.config);
 
                 let mut result_map = HashMap::new();
 
                 for port in ports {
-                    let id = builtin.port_id(generics, port.name);
+                    let id = builtin.port_id(generics, &self.project.config, port.name);
                     let mut vec = Vec::new();
                     for i in 0..port.width {
                         let global_id = GlobalNetId(self.netlist.len());
@@ -407,7 +407,13 @@ pub fn elaborate<C: BaseWorld>(
                 unreachable!()
             };
             let generic = &generics[*g as usize];
-            builtin.cells_size(generic)
+            if project.config.single_tile_components {
+                (1, 1)
+            } else if project.config.black_box {
+                (0, 0)
+            } else {
+                builtin.cells_size(generic, &project.config)
+            }
         })
         .collect::<Vec<_>>();
 
@@ -415,7 +421,7 @@ pub fn elaborate<C: BaseWorld>(
         width: grid_width,
         depth: grid_depth,
         offset_queue: oq
-    } = GridPlacement::solve(bounds);
+    } = GridPlacement::solve(bounds, &project.config);
 
     // Now that we have the placement, we have part 1 of finally being able to create the circuit
     // board
@@ -605,6 +611,7 @@ pub fn elaborate<C: BaseWorld>(
                 b
             },
             &generics[*generic_index as usize],
+            &project.config,
             i
         ));
     }
@@ -628,7 +635,8 @@ pub fn elaborate<C: BaseWorld>(
                         let Module::Builtin(b) = instance.as_ref() else {
                             unreachable!();
                         };
-                        let (idx, pin) = b.address(&generics[*g as usize], port, bit);
+                        let (idx, pin) =
+                            b.address(&generics[*g as usize], &project.config, port, bit);
                         (placed_handles[id as usize][idx as usize], pin)
                     }
                     GlobalNetMember::One => (one_handle, Pin::create(Output, 0))

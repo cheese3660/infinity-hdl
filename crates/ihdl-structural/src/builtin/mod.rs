@@ -2,6 +2,7 @@
 
 use crate::{
     module::{GenericResolutionError, PortSpec},
+    project_config::ProjectConfig,
     world_builder::{BaseWorld, WorldPlacement},
 };
 use blotter_lib::{ComponentHandle, Pin};
@@ -15,23 +16,31 @@ where
     fn path(&self) -> &'static str;
     fn resolve_ports(
         &self,
-        generics: &HashMap<Rc<str>, u16>
+        generics: &HashMap<Rc<str>, u16>,
+        config: &ProjectConfig
     ) -> (
         SmallVec<[PortSpec; 3]>,               // Most components have up to 3 ports
         SmallVec<[GenericResolutionError; 1]>  // And up to 1 generic
     ); // We return both here such that diagnostics can be as helpful as possible
-    fn cells_size(&self, generics: &HashMap<Rc<str>, u16>) -> (i32, i32);
+    fn cells_size(&self, generics: &HashMap<Rc<str>, u16>, config: &ProjectConfig) -> (i32, i32);
 
     // Returns a list of components that make up this builtin for later net connections
     fn instantiate_into(
         &self,
         generics: &HashMap<Rc<str>, u16>,
+        config: &ProjectConfig,
         world_placement: WorldPlacement<C>
     ) -> SmallVec<[ComponentHandle; 2]>;
 
     // Returns the Component and Pin of a given address
-    fn address(&self, generics: &HashMap<Rc<str>, u16>, port: u16, bit: u16) -> (i32, Pin);
-    fn port_id(&self, generics: &HashMap<Rc<str>, u16>, port: &str) -> u16;
+    fn address(
+        &self,
+        generics: &HashMap<Rc<str>, u16>,
+        config: &ProjectConfig,
+        port: u16,
+        bit: u16
+    ) -> (i32, Pin);
+    fn port_id(&self, generics: &HashMap<Rc<str>, u16>, config: &ProjectConfig, port: &str) -> u16;
 
     // Whether this component should block "=>" driving
     fn disable_multiout(&self) -> bool {

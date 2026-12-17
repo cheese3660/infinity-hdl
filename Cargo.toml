@@ -60,3 +60,4 @@ clap = { version = "4.6.10", features = ["derive"] }
 serde = { version = "1.0.230", features = ["derive"] }
 blotter-lib = { path = "crates/blotter-lib" }
 ihdl-structural = { path = "crates/ihdl-structural" }
+ihdl-common = { path = "crates/ihdl-common" }

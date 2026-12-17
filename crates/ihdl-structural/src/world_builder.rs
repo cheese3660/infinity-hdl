@@ -1,4 +1,4 @@
-﻿use crate::builtin::IhdlBuiltin;
+﻿use crate::{builtin::IhdlBuiltin, project_config::ProjectConfig};
 use blotter_lib::{
     ComponentHandle,
     World,
@@ -47,6 +47,7 @@ impl<C: BaseWorld> WorldBuilder<C> {
         &mut self,
         instance: &Box<dyn IhdlBuiltin<C>>,
         generics: &HashMap<Rc<str>, u16>,
+        config: &ProjectConfig,
         index: usize
     ) -> SmallVec<[ComponentHandle; 2]> {
         let offset = self.offset_queue[index];
@@ -54,7 +55,7 @@ impl<C: BaseWorld> WorldBuilder<C> {
             builder: self,
             offset
         };
-        instance.instantiate_into(generics, placement)
+        instance.instantiate_into(generics, config, placement)
     }
 }
 
@@ -120,7 +121,7 @@ fn intersects(to_place: Rect, boxes: &SmallVec<[Rect; 16]>) -> bool {
 impl GridPlacement {
     // First pass placement solver - could be improved, but starts by trying to pack each thing into
     // small grid cells and building a squarelike shape from there
-    pub fn solve(from: Vec<(i32, i32)>) -> GridPlacement {
+    pub fn solve(from: Vec<(i32, i32)>, config: &ProjectConfig) -> GridPlacement {
         // Alright first let's find the max dimension
         let dimension = from
             .iter()
@@ -135,10 +136,12 @@ impl GridPlacement {
         let mut cell: SmallVec<[Rect; 16]> = SmallVec::new();
         let mut offsets = vec![(0, 0); from.len()];
         let mut indices: Vec<usize> = (0..from.len()).collect();
-        indices.sort_by_key(|&i| {
-            let (w, d) = from[i];
-            std::cmp::Reverse(w * d)
-        });
+        if !config.no_size_sort {
+            indices.sort_by_key(|&i| {
+                let (w, d) = from[i];
+                std::cmp::Reverse(w * d)
+            });
+        }
 
         for idx in indices {
             let (sx, sz) = from[idx];

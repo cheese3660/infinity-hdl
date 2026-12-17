@@ -1,62 +1,32 @@
 ﻿use crate::{
-    ast::{Node, NodeData},
+    ast::{Node, NodeData, NodeExtensions},
     builtin::BuiltinSet,
     elaboration::elaborate,
-    lexer::Coordinate,
     local_lowerer::LocalLoweringContext,
     module::Module,
     parser::{ParserState, parse_file},
+    project_config::ProjectConfig,
     world_builder::BaseWorld,
 };
-use ariadne::{Cache, Color, Config, IndexType, Label, Report, ReportKind, Source};
+use ariadne::{Color, Config, IndexType, Label, Report, ReportKind};
 use blotter_lib::{World, WorldType};
 use chumsky::extra::SimpleState;
+use ihdl_common::{Coordinate, HybridCache};
 use ptree::{TreeBuilder, print_tree};
 use std::{
     collections::{HashMap, HashSet},
-    fmt::{Debug, Display},
-    fs,
-    io,
+    fmt::Debug,
     marker::PhantomData,
     path::Path,
     rc::Rc
 };
-
-#[derive(Default)]
-pub struct HybridCache {
-    files: HashMap<Rc<str>, Source<String>>
-}
-
-impl HybridCache {
-    pub fn insert(&mut self, id: Rc<str>, src: impl Into<String>) {
-        self.files.insert(id, Source::from(src.into()));
-    }
-}
-
-impl Cache<Rc<str>> for HybridCache {
-    type Storage = String;
-
-    fn fetch(&mut self, id: &Rc<str>) -> Result<&Source<Self::Storage>, impl Debug> {
-        use std::collections::hash_map::Entry;
-        match self.files.entry(Rc::clone(id)) {
-            Entry::Occupied(entry) => Ok(entry.into_mut()),
-            Entry::Vacant(entry) => {
-                let contents = fs::read_to_string(&**id)?;
-                Ok::<_, io::Error>(entry.insert(Source::from(contents)))
-            }
-        }
-    }
-
-    fn display<'a>(&self, id: &'a Rc<str>) -> Option<impl Display + 'a> {
-        Some(id)
-    }
-}
 pub struct Project<C: BaseWorld> {
     pub parser_state: ParserState,
     pub module_definitions: HashMap<Rc<str>, Rc<Node>>,
     pub in_progress: HashSet<Rc<str>>,
     pub cache: HybridCache, // We have to do templates and what not here
     pub modules: HashMap<Rc<str>, Rc<Module<C>>>,
+    pub config: ProjectConfig,
     d: PhantomData<C>
 }
 
@@ -79,7 +49,18 @@ impl<C: BaseWorld> Project<C> {
             in_progress: Default::default(),
             cache: HybridCache::default(),
             modules: Default::default(),
+            config: ProjectConfig::default(),
             d: PhantomData
+        }
+    }
+
+    pub fn set_flag(&mut self, flag: &str) {
+        self.config.enable(flag);
+    }
+
+    pub fn set_all_flags(&mut self, flags: &HashSet<String>) {
+        for f in flags.iter() {
+            self.config.enable(f);
         }
     }
 
@@ -105,7 +86,7 @@ impl<C: BaseWorld> Project<C> {
             Ok(x) => match &x {
                 Node {
                     coordinate: _,
-                    data: NodeData::ModuleDeclaration { path, .. }
+                    value: NodeData::ModuleDeclaration { path, .. }
                 } => {
                     self.module_definitions.insert(path.clone(), Rc::new(x));
                     Ok(())
@@ -142,7 +123,7 @@ impl<C: BaseWorld> Project<C> {
             Ok(x) => match &x {
                 Node {
                     coordinate: _,
-                    data: NodeData::ModuleDeclaration { path, statements }
+                    value: NodeData::ModuleDeclaration { path, statements }
                 } => {
                     self.module_definitions.insert(path.clone(), Rc::new(x));
                     Ok(())
@@ -173,7 +154,7 @@ impl<C: BaseWorld> Project<C> {
     pub fn dump_all(&mut self) {
         let mut tree = TreeBuilder::new("Project".to_string());
         for module in self.module_definitions.values() {
-            module.build_tree(&mut tree)
+            NodeExtensions::build_tree(module.as_ref(), &mut tree)
         }
         print_tree(&tree.build()).unwrap();
     }

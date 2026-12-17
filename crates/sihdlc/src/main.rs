@@ -99,6 +99,7 @@ output="./main.logicworld"
             match config.options.world_type.as_ref() {
                 "Vanilla" => {
                     let mut project: Project<VanillaStore> = Project::new();
+                    project.set_all_flags(&config.options.flags);
                     project.add_builtins::<CircuitryBuiltins>();
                     for file in all_files {
                         project.ingest(file).unwrap();

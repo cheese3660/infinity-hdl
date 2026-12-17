@@ -1,6 +1,5 @@
 ﻿use crate::{
     ast::{ConnectionType, Node, NodeData, PortDirection},
-    lexer::Coordinate,
     module::{GenericResolutionError, Module, StructuralModule, StructuralPort},
     netlist::{LocalNetId, LocalNetMember},
     project::{CircularDependency, ModuleImportError, Project},
@@ -8,6 +7,7 @@
 };
 use ariadne::{Color, Config, IndexType, Label, Report, ReportKind};
 use chumsky::container::Container;
+use ihdl_common::{Coordinate, get_error};
 use std::{collections::HashMap, rc::Rc};
 
 // What is the goal of this?
@@ -53,33 +53,20 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
             }
             Err(e) => match e {
                 ModuleImportError::ModuleNotFound => {
-                    Report::build(ReportKind::Error, loc.clone())
-                        .with_config(Config::new().with_index_type(IndexType::Byte))
-                        .with_message("Module not found")
-                        .with_label(
-                            Label::new(loc.clone())
-                                .with_message(format!("Module '{path}' not found!"))
-                                .with_color(Color::Red)
-                        )
-                        .finish()
-                        .eprint(&mut self.project.cache)
-                        .unwrap();
+                    get_error!(
+                        loc => "Module not found";
+                        loc => error format!("Module '{path}' not found!"))
+                    .eprint(&mut self.project.cache)
+                    .unwrap();
                 }
                 ModuleImportError::CircularDependency => {
                     if path.as_ref() == self.name.as_ref() {
-                        Report::build(ReportKind::Error, loc.clone())
-                            .with_config(Config::new().with_index_type(IndexType::Byte))
-                            .with_message("Circular dependency")
-                            .with_label(
-                                Label::new(loc.clone())
-                                    .with_message(format!(
-                                        "Importing '{path}' would cause a circular dependency"
-                                    ))
-                                    .with_color(Color::Red)
-                            )
-                            .finish()
-                            .eprint(&mut self.project.cache)
-                            .unwrap();
+                        get_error!(
+                            loc => "Circular dependency";
+                            loc => error format!("Importing '{path}' would cause a circular dependency")
+                        )
+                        .eprint(&mut self.project.cache)
+                        .unwrap();
                     } else {
                         self.circ_deps.push(CircularDependency {
                             name: Rc::clone(path),
@@ -92,25 +79,17 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
 
         for mut circ_dep in circ_deps {
             if circ_dep.name.as_ref() == self.name.as_ref() {
-                let mut builder = Report::build(ReportKind::Error, loc.clone())
-                    .with_config(Config::new().with_index_type(IndexType::Byte))
-                    .with_message("Circular dependency")
-                    .with_label(
-                        Label::new(loc.clone())
-                            .with_message(format!(
-                                "Importing '{path}' would cause a circular dependency"
-                            ))
-                            .with_color(Color::Red)
-                    );
+                let mut builder =
+                    loc.start_error("Circular dependency")
+                        .with_label(loc.error_addendum(
+                            format!("Importing '{path}' would cause a circular dependency"),
+                            0
+                        ));
 
                 let mut order = 1;
                 while circ_dep.import_path.len() > 0 {
                     let latest = circ_dep.import_path.pop().unwrap();
-                    builder = builder.with_label(
-                        Label::new(latest.clone())
-                            .with_color(Color::Cyan)
-                            .with_order(order)
-                    );
+                    builder = builder.with_label(latest.note_addendum("Imported from here", order));
                     order += 1;
                 }
                 builder.finish().eprint(&mut self.project.cache).unwrap();
@@ -122,7 +101,7 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
     }
 
     fn get_range_bounds(&self, node: &Box<Node>) -> (u16, u16) {
-        let NodeData::Range { from, down_to } = &node.data else {
+        let NodeData::Range { from, down_to } = &node.value else {
             unreachable!()
         };
 
@@ -130,25 +109,16 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
     }
 
     fn get_type_size(&mut self, node: &Box<Node>) -> u16 {
-        match &node.data {
+        match &node.value {
             NodeData::BaseType(b) => 1,
             NodeData::VectorType { range, .. } => {
                 let (from, down_to) = self.get_range_bounds(range);
                 if down_to != 0 {
-                    Report::build(ReportKind::Error, range.coordinate.clone())
-                        .with_config(Config::new().with_index_type(IndexType::Byte))
-                        .with_message("Unsupported range")
-                        .with_label(
-                            Label::new(range.coordinate.clone())
-                                .with_message(
-                                    "Structural IHDL only supports ranges down to 0 currently"
-                                        .to_string()
-                                )
-                                .with_color(Color::Red)
-                        )
-                        .finish()
-                        .eprint(&mut self.project.cache)
-                        .unwrap();
+                    get_error!(
+                        range.coordinate => "Unsupported range";
+                        range.coordinate => error "Structural IHDL only supports ranges down to 0")
+                    .eprint(&mut self.project.cache)
+                    .unwrap();
                 }
                 // Return from + 1 in case there is an error
                 from + 1
@@ -157,29 +127,29 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
         }
     }
 
-    fn handle_port(&mut self, loc: Coordinate, name: &Rc<str>, dir: &Box<Node>, ty: &Box<Node>) {
+    fn check_duplicate(&mut self, loc: &Coordinate, name: &Rc<str>) -> bool {
         if let Some(c) = self.definitions.get(name) {
-            Report::build(ReportKind::Error, loc.clone())
-                .with_config(Config::new().with_index_type(IndexType::Byte))
-                .with_message("Duplicate definition")
-                .with_label(
-                    Label::new(loc.clone())
-                        .with_message(format!("Duplicate definition of '{name}'"))
-                        .with_color(Color::Red)
-                )
-                .with_label(
-                    Label::new(c.clone())
-                        .with_message(format!("'{name}' was originally defined here"))
-                        .with_order(1)
-                )
-                .finish()
-                .eprint(&mut self.project.cache)
-                .unwrap();
+            get_error!(
+                loc => "Duplicate definition";
+                loc => error format!("Duplicate definition: '{name}'"),
+                c => note format!("'{name}' was originally defined here")
+            )
+            .eprint(&mut self.project.cache)
+            .unwrap();
+            true
+        } else {
+            false
+        }
+    }
+
+    fn handle_port(&mut self, loc: Coordinate, name: &Rc<str>, dir: &Box<Node>, ty: &Box<Node>) {
+        if self.check_duplicate(&loc, name) {
             return;
         }
+
         self.definitions.insert(name.clone(), loc.clone());
 
-        let NodeData::PortDirection(dir) = &dir.data else {
+        let NodeData::PortDirection(dir) = &dir.value else {
             unreachable!()
         };
 
@@ -203,23 +173,7 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
     }
 
     fn handle_signal(&mut self, loc: Coordinate, name: &Rc<str>, ty: &Box<Node>) {
-        if let Some(c) = self.definitions.get(name) {
-            Report::build(ReportKind::Error, loc.clone())
-                .with_config(Config::new().with_index_type(IndexType::Byte))
-                .with_message("Duplicate definition")
-                .with_label(
-                    Label::new(loc.clone())
-                        .with_message(format!("Duplicate definition of '{name}'"))
-                        .with_color(Color::Red)
-                )
-                .with_label(
-                    Label::new(c.clone())
-                        .with_message(format!("'{name}' was originally defined here"))
-                        .with_order(1)
-                )
-                .finish()
-                .eprint(&mut self.project.cache)
-                .unwrap();
+        if self.check_duplicate(&loc, name) {
             return;
         }
         self.definitions.insert(name.clone(), loc.clone());
@@ -232,6 +186,7 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
         self.named_signals.insert(name.clone(), nets);
     }
 
+    // TODO: Move out this net merging logic somewhere
     fn merge_all_nets(
         &mut self,
         a: Vec<Option<LocalNetId>>,
@@ -305,7 +260,7 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
         target_size: Option<u16>
     ) -> Option<Vec<Option<LocalNetId>>> {
         let loc = expr.coordinate.clone();
-        match &expr.data {
+        match &expr.value {
             NodeData::Error => None,
             NodeData::ModuleDeclaration { .. } => {
                 unreachable!()
@@ -317,17 +272,12 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                 if let Some(nets) = self.named_signals.get(n) {
                     Some(nets.iter().map(|x| Some(LocalNetId(x.0))).collect())
                 } else {
-                    Report::build(ReportKind::Error, loc.clone())
-                        .with_config(Config::new().with_index_type(IndexType::Byte))
-                        .with_message("Unknown signal")
-                        .with_label(
-                            Label::new(loc.clone())
-                                .with_message(format!("Unknown signal '{n}'"))
-                                .with_color(Color::Red)
-                        )
-                        .finish()
-                        .eprint(&mut self.project.cache)
-                        .unwrap();
+                    get_error!(
+                        loc => "Unknown signal";
+                        loc => error format!("Unknown signal '{n}'")
+                    )
+                    .eprint(&mut self.project.cache)
+                    .unwrap();
                     match target_size {
                         Some(s) => Some(vec![None; s as usize]),
                         None => None
@@ -358,19 +308,12 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
             NodeData::SignalVector { base, range } => {
                 let (mut from, mut down_to) = self.get_range_bounds(range);
                 if down_to > from {
-                    Report::build(ReportKind::Error, loc.clone())
-                        .with_config(Config::new().with_index_type(IndexType::Byte))
-                        .with_message("Reversed indexing")
-                        .with_label(
-                            Label::new(range.coordinate.clone())
-                                .with_message(format!(
-                                    "{down_to} > {from} which is in reverse order"
-                                ))
-                                .with_color(Color::Red)
-                        )
-                        .finish()
-                        .eprint(&mut self.project.cache)
-                        .unwrap();
+                    get_error!(
+                        loc => "Reversed indexing";
+                        loc => error format!("{down_to} > {from} which is in reverse order")
+                    )
+                    .eprint(&mut self.project.cache)
+                    .unwrap();
                     // Let's swap the order here after reporting the error
                     (down_to, from) = (from, down_to)
                 }
@@ -378,42 +321,22 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                 match base_signal {
                     Some(b) => {
                         if from >= b.len() as u16 {
-                            Report::build(ReportKind::Error, loc.clone())
-                                .with_config(Config::new().with_index_type(IndexType::Byte))
-                                .with_message("Vector index out of range")
-                                .with_label(
-                                    Label::new(range.coordinate.clone())
-                                        .with_message(format!("Vector index {from} out of range"))
-                                        .with_color(Color::Red)
-                                )
-                                .with_label(
-                                    Label::new(base.coordinate.clone())
-                                        .with_message(format!("This has range [{}:0]", b.len() - 1))
-                                        .with_color(Color::Cyan)
-                                )
-                                .finish()
-                                .eprint(&mut self.project.cache)
-                                .unwrap();
+                            get_error!(
+                                loc => "Vector index out of range";
+                                range.coordinate => error format!("Vector index {from} out of range"),
+                                base.coordinate => note format!("This has range [{}:0]", b.len() - 1)
+                            )
+                            .eprint(&mut self.project.cache)
+                            .unwrap();
                         }
                         if down_to >= b.len() as u16 {
-                            Report::build(ReportKind::Error, loc.clone())
-                                .with_config(Config::new().with_index_type(IndexType::Byte))
-                                .with_message("Vector index out of range")
-                                .with_label(
-                                    Label::new(range.coordinate.clone())
-                                        .with_message(format!(
-                                            "Vector index {down_to} out of range"
-                                        ))
-                                        .with_color(Color::Red)
-                                )
-                                .with_label(
-                                    Label::new(base.coordinate.clone())
-                                        .with_message(format!("This has range [{}:0]", b.len() - 1))
-                                        .with_color(Color::Cyan)
-                                )
-                                .finish()
-                                .eprint(&mut self.project.cache)
-                                .unwrap();
+                            get_error!(
+                                loc => "Vector index out of range";
+                                range.coordinate => error format!("Vector index {down_to} out of range"),
+                                base.coordinate => note format!("This has range [{}:0]", b.len() - 1)
+                            )
+                            .eprint(&mut self.project.cache)
+                            .unwrap();
                         }
                         // In this case let's just pretend to extend the vector so that this is the
                         // only error
@@ -452,26 +375,13 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                             Some(a)
                         }
                         None => {
-                            Report::build(ReportKind::Error, loc.clone())
-                                .with_config(Config::new().with_index_type(IndexType::Byte))
-                                .with_message(
-                                    "Cannot concatenate with no connect/missing signal without \
-                                     known target size"
-                                )
-                                .with_label(
-                                    Label::new(rhs.coordinate.clone())
-                                        .with_message("No connect/missing signal")
-                                        .with_color(Color::Red)
-                                )
-                                .with_label(
-                                    Label::new(lhs.coordinate.clone())
-                                        .with_message("Known signal")
-                                        .with_color(Color::Cyan)
-                                        .with_order(1)
-                                )
-                                .finish()
-                                .eprint(&mut self.project.cache)
-                                .unwrap();
+                            get_error!(
+                                loc => "Cannot concatenate with no connect without known target size";
+                                rhs.coordinate => error "No connect",
+                                lhs.coordinate => note "Known signal"
+                            )
+                            .eprint(&mut self.project.cache)
+                            .unwrap();
                             None
                         }
                     },
@@ -484,26 +394,13 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                             Some(b)
                         }
                         None => {
-                            Report::build(ReportKind::Error, loc.clone())
-                                .with_config(Config::new().with_index_type(IndexType::Byte))
-                                .with_message(
-                                    "Cannot concatenate with no connect/missing signal without \
-                                     known target size"
-                                )
-                                .with_label(
-                                    Label::new(lhs.coordinate.clone())
-                                        .with_message("No connect/missing signal")
-                                        .with_color(Color::Red)
-                                )
-                                .with_label(
-                                    Label::new(rhs.coordinate.clone())
-                                        .with_message("Known signal")
-                                        .with_color(Color::Cyan)
-                                        .with_order(1)
-                                )
-                                .finish()
-                                .eprint(&mut self.project.cache)
-                                .unwrap();
+                            get_error!(
+                                loc => "Cannot concatenate with no connect without known target size";
+                                lhs.coordinate => error "No connect",
+                                rhs.coordinate => note "Known signal"
+                            )
+                            .eprint(&mut self.project.cache)
+                            .unwrap();
                             None
                         }
                     },
@@ -525,22 +422,13 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                 match (lhs_handled, rhs_handled) {
                     (Some(a), Some(b)) => {
                         if a.len() != b.len() {
-                            Report::build(ReportKind::Error, loc.clone())
-                                .with_config(Config::new().with_index_type(IndexType::Byte))
-                                .with_message("Cannot alias signals of different lengths")
-                                .with_label(
-                                    Label::new(lhs.coordinate.clone())
-                                        .with_message(format!("Signal has length {}", a.len()))
-                                        .with_color(Color::Red)
-                                )
-                                .with_label(
-                                    Label::new(rhs.coordinate.clone())
-                                        .with_message(format!("Signal has length {}", b.len()))
-                                        .with_color(Color::Red)
-                                )
-                                .finish()
-                                .eprint(&mut self.project.cache)
-                                .unwrap();
+                            get_error!(
+                                loc => "Cannot alias signals of different lengths";
+                                lhs.coordinate => error format!("Signal has length {}", a.len()),
+                                rhs.coordinate => error format!("Signal has length {}", b.len())
+                            )
+                            .eprint(&mut self.project.cache)
+                            .unwrap();
                             // Since this is undefined, returning the first one is valid
                             Some(a)
                         } else {
@@ -553,25 +441,13 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                     (None, None) => match target_size {
                         Some(ts) => Some(vec![None; ts as usize]),
                         None => {
-                            Report::build(ReportKind::Error, loc.clone())
-                                .with_config(Config::new().with_index_type(IndexType::Byte))
-                                .with_message(
-                                    "Cannot alias 2 missing signals/non-connections without a \
-                                     known target length"
-                                )
-                                .with_label(
-                                    Label::new(lhs.coordinate.clone())
-                                        .with_message("First missing signal/non-connection")
-                                        .with_color(Color::Red)
-                                )
-                                .with_label(
-                                    Label::new(rhs.coordinate.clone())
-                                        .with_message("Second missing signal/non-connection")
-                                        .with_color(Color::Red)
-                                )
-                                .finish()
-                                .eprint(&mut self.project.cache)
-                                .unwrap();
+                            get_error!(
+                                loc => "Cannot alias 2 no connects without known target length";
+                                rhs.coordinate => error "No connect",
+                                lhs.coordinate => error "No connect"
+                            )
+                            .eprint(&mut self.project.cache)
+                            .unwrap();
                             None
                         }
                     }
@@ -608,23 +484,7 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
     }
 
     fn handle_inferred_signal(&mut self, loc: Coordinate, name: &Rc<str>, from: &Box<Node>) {
-        if let Some(c) = self.definitions.get(name) {
-            Report::build(ReportKind::Error, loc.clone())
-                .with_config(Config::new().with_index_type(IndexType::Byte))
-                .with_message("Duplicate definition")
-                .with_label(
-                    Label::new(loc.clone())
-                        .with_message(format!("Duplicate definition of '{name}'"))
-                        .with_color(Color::Red)
-                )
-                .with_label(
-                    Label::new(c.clone())
-                        .with_message(format!("'{name}' was originally defined here"))
-                        .with_order(1)
-                )
-                .finish()
-                .eprint(&mut self.project.cache)
-                .unwrap();
+        if self.check_duplicate(&loc, name) {
             return;
         }
         let from_signals = self.handle_expression(from, None);
@@ -672,22 +532,13 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
         match (lhs_handled, rhs_handled) {
             (Some(a), Some(b)) => {
                 if a.len() != b.len() {
-                    Report::build(ReportKind::Error, loc.clone())
-                        .with_config(Config::new().with_index_type(IndexType::Byte))
-                        .with_message("Cannot alias signals of different lengths")
-                        .with_label(
-                            Label::new(lhs.coordinate.clone())
-                                .with_message(format!("Signal has length {}", a.len()))
-                                .with_color(Color::Red)
-                        )
-                        .with_label(
-                            Label::new(rhs.coordinate.clone())
-                                .with_message(format!("Signal has length {}", b.len()))
-                                .with_color(Color::Red)
-                        )
-                        .finish()
-                        .eprint(&mut self.project.cache)
-                        .unwrap();
+                    get_error!(
+                        loc => "Cannot alias signals of different lengths";
+                        lhs.coordinate => error format!("Signal has length {}", a.len()),
+                        rhs.coordinate => error format!("Signal has length {}", b.len())
+                    )
+                    .eprint(&mut self.project.cache)
+                    .unwrap();
                     // Since this is undefined, returning the first one is valid
                 } else {
                     // Atomic merge time!
@@ -696,50 +547,30 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
             }
             (Some(a), None) => {}
             (None, Some(b)) => {}
-            (None, None) => Report::build(ReportKind::Error, loc.clone())
-                .with_config(Config::new().with_index_type(IndexType::Byte))
-                .with_message(
-                    "Cannot alias 2 missing signals/non-connections without a known target length"
-                )
-                .with_label(
-                    Label::new(lhs.coordinate.clone())
-                        .with_message("First missing signal/non-connection")
-                        .with_color(Color::Red)
-                )
-                .with_label(
-                    Label::new(rhs.coordinate.clone())
-                        .with_message("Second missing signal/non-connection")
-                        .with_color(Color::Red)
-                )
-                .finish()
-                .eprint(&mut self.project.cache)
-                .unwrap()
+            (None, None) => get_error!(
+                loc => "Cannot alias 2 no connects without known target length";
+                rhs.coordinate => error "No connect",
+                lhs.coordinate => error "No connect"
+            )
+            .eprint(&mut self.project.cache)
+            .unwrap()
         }
     }
 
     fn handle_generics(&mut self, generics: &Vec<Node>) -> HashMap<Rc<str>, (u16, Coordinate)> {
         let mut map: HashMap<Rc<str>, (u16, Coordinate)> = HashMap::new();
         for generic in generics {
-            let NodeData::Generic { name, value } = &generic.data else {
+            let NodeData::Generic { name, value } = &generic.value else {
                 unreachable!()
             };
             if let Some((_, old_loc)) = map.get(name) {
-                Report::build(ReportKind::Error, generic.coordinate.clone())
-                    .with_config(Config::new().with_index_type(IndexType::Byte))
-                    .with_message("Duplicate generic")
-                    .with_label(
-                        Label::new(generic.coordinate.clone())
-                            .with_message(format!("Duplicate generic parameter '{name}'"))
-                            .with_color(Color::Red)
-                    )
-                    .with_label(
-                        Label::new(old_loc.clone())
-                            .with_message(format!("'{name}' was originally supplied here"))
-                            .with_order(1)
-                    )
-                    .finish()
-                    .eprint(&mut self.project.cache)
-                    .unwrap();
+                get_error!(
+                    generic.coordinate => "Duplicate generic";
+                    generic.coordinate => error format!("Duplicate generic parameter '{name}'"),
+                    old_loc => note format!("'{name}' was originally supplied here")
+                )
+                .eprint(&mut self.project.cache)
+                .unwrap();
                 continue;
             }
 
@@ -758,36 +589,23 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
     ) {
         // First we check if there already is an instantiation with this name
         if let Some((_, _, old_loc)) = self.instantiations.get(name) {
-            Report::build(ReportKind::Error, loc.clone())
-                .with_config(Config::new().with_index_type(IndexType::Byte))
-                .with_message("Duplicate instantiation")
-                .with_label(
-                    Label::new(loc.clone())
-                        .with_message(format!("Duplicate instantiation of '{name}'"))
-                        .with_color(Color::Red)
-                )
-                .with_label(
-                    Label::new(old_loc.clone())
-                        .with_message(format!("'{name}' was already instantiated here "))
-                        .with_color(Color::Cyan)
-                        .with_order(1)
-                )
-                .finish()
-                .eprint(&mut self.project.cache)
-                .unwrap();
+            get_error!(
+                loc => "Duplicate instantiation";
+                loc => error format!("Duplicate instantiation of '{name}'"),
+                old_loc => note format!("'{name}' was already instantiated here")
+            )
+            .eprint(&mut self.project.cache)
+            .unwrap();
             return;
         }
         // Then we check if the module is actually correct
         let Some(template) = self.imports.get(module) else {
-            Report::build(ReportKind::Error, loc.clone())
-                .with_config(Config::new().with_index_type(IndexType::Byte))
-                .with_message("Unknown module")
-                .with_label(
-                    Label::new(loc.clone()).with_message(format!("Unknown module '{module}'"))
-                )
-                .finish()
-                .eprint(&mut self.project.cache)
-                .unwrap();
+            get_error!(
+                loc => "Unknown module";
+                loc => error format!("Unknown module: '{module}'")
+            )
+            .eprint(&mut self.project.cache)
+            .unwrap();
             return;
         };
         let template = Rc::clone(template);
@@ -810,25 +628,18 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
 
         match template.as_ref() {
             Module::Builtin(builtin) => {
-                let (ports, errors) = builtin.resolve_ports(&generics);
+                let bpath = builtin.path();
+                let (ports, errors) = builtin.resolve_ports(&generics, &self.project.config);
                 // This is where we note all the generic errors first
                 for error in errors {
                     match error {
                         GenericResolutionError::MissingRequired(name) => {
-                            Report::build(ReportKind::Error, loc.clone())
-                                .with_config(Config::new().with_index_type(IndexType::Byte))
-                                .with_message("Missing required generic parameter")
-                                .with_label(
-                                    Label::new(loc.clone())
-                                        .with_message(format!(
-                                            "Missing required generic parameter '{name}' for '{}'",
-                                            builtin.path()
-                                        ))
-                                        .with_color(Color::Red)
-                                )
-                                .finish()
-                                .eprint(&mut self.project.cache)
-                                .unwrap();
+                            get_error!(
+                                loc => "Missing required generic parameter";
+                                loc => error format!("Missing required parameter '{name}' for {bpath}")
+                            )
+                            .eprint(&mut self.project.cache)
+                            .unwrap();
                         }
                         GenericResolutionError::OutOfBounds {
                             which,
@@ -836,31 +647,21 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                             upper_bound
                         } => {
                             let which_loc = generic_locs.get(&Rc::from(which)).unwrap();
-                            Report::build(ReportKind::Error, loc.clone())
-                                .with_config(Config::new().with_index_type(IndexType::Byte))
-                                .with_message("Generic parameter out of bounds")
-                                .with_label(
-                                    Label::new(which_loc.clone())
-                                        .with_message(format!(
-                                            "Generic parameter '{which}' out of bounds for '{}' \
-                                             ([{lower_bound},{upper_bound}] inclusive)",
-                                            builtin.path()
-                                        ))
-                                        .with_color(Color::Red)
-                                )
-                                .finish()
-                                .eprint(&mut self.project.cache)
-                                .unwrap()
+                            get_error!(
+                                loc => "Generic parameter out of bounds";
+                                which_loc => error format!("Generic parameter '{which}' out of bounds for '{bpath}', {lower_bound} <= '{which}' <= {upper_bound}")
+                            )
+                            .eprint(&mut self.project.cache)
+                            .unwrap();
                         }
                         GenericResolutionError::Unknown(which) => {
                             let which_loc = generic_locs.get(&which).unwrap();
-                            Report::build(ReportKind::Error, loc.clone())
-                                .with_config(Config::new().with_index_type(IndexType::Byte))
-                                .with_message("Unknown generic parameter")
-                                .with_label(Label::new(which_loc.clone()).with_message(format!(
-                                    "Generic parameter '{which}' is not recognized by '{}'",
-                                    builtin.path()
-                                )));
+                            get_error!(
+                                loc => "Unknown generic parameter";
+                                which_loc => error format!("Generic parameter '{which}' is not recognized by '{bpath}'")
+                            )
+                            .eprint(&mut self.project.cache)
+                            .unwrap();
                         }
                     }
                 }
@@ -875,51 +676,30 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                         name: port_name,
                         to,
                         ty
-                    } = &connection.data
+                    } = &connection.value
                     else {
                         unreachable!()
                     };
                     if *ty == ConnectionType::MultiNet && builtin.disable_multiout() {
-                        Report::build(ReportKind::Error, connection.coordinate.clone())
-                            .with_config(Config::new().with_index_type(IndexType::Byte))
-                            .with_message("Unexpected-multinet connection!")
-                            .with_label(
-                                Label::new(connection.coordinate.clone())
-                                    .with_message(format!(
-                                        "'{}' does not support multi-net connections",
-                                        builtin.path()
-                                    ))
-                                    .with_color(Color::Red)
-                            )
-                            .finish()
-                            .eprint(&mut self.project.cache)
-                            .unwrap();
+                        get_error!(
+                            connection.coordinate => "Unexpected multi-net connection!";
+                            connection.coordinate => error format!("'{bpath}' does not support multi-net connections")
+                        )
+                        .eprint(&mut self.project.cache)
+                        .unwrap();
                         continue;
                     }
 
                     if let Some(old_loc) = already_connected.get(port_name)
                         && *ty != ConnectionType::MultiNet
                     {
-                        // Throw an error here
-                        Report::build(ReportKind::Error, connection.coordinate.clone())
-                            .with_config(Config::new().with_index_type(IndexType::Byte))
-                            .with_message("Duplicate connection")
-                            .with_label(
-                                Label::new(connection.coordinate.clone())
-                                    .with_message(format!("Duplicate connection for '{port_name}'"))
-                                    .with_color(Color::Red)
-                            )
-                            .with_label(
-                                Label::new(old_loc.clone())
-                                    .with_message(format!(
-                                        "'{port_name}' was connected here originally"
-                                    ))
-                                    .with_color(Color::Cyan)
-                                    .with_order(1)
-                            )
-                            .finish()
-                            .eprint(&mut self.project.cache)
-                            .unwrap();
+                        get_error!(
+                            connection.coordinate => "Duplicate connection";
+                            connection.coordinate => error format!("Duplicate connection for '{port_name}'"),
+                            old_loc => note format!("'{port_name}' was connected here originally")
+                        )
+                        .eprint(&mut self.project.cache)
+                        .unwrap();
                         continue;
                     }
                     // If this is a multinet connection but it is the first connection - just treat
@@ -932,39 +712,22 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                     };
 
                     let Some((dir, expected_size)) = port_map.get(port_name) else {
-                        Report::build(ReportKind::Error, connection.coordinate.clone())
-                            .with_config(Config::new().with_index_type(IndexType::Byte))
-                            .with_message("Unknown port")
-                            .with_label(
-                                Label::new(connection.coordinate.clone())
-                                    .with_message(format!(
-                                        "Port '{port_name}' does not exist for '{}'",
-                                        builtin.path()
-                                    ))
-                                    .with_color(Color::Red)
-                            )
-                            .finish()
-                            .eprint(&mut self.project.cache)
-                            .unwrap();
+                        get_error!(
+                            connection.coordinate => "Unknown port";
+                            connection.coordinate => error format!("Port '{port_name}' does not exist for '{bpath}'")
+                        )
+                        .eprint(&mut self.project.cache)
+                        .unwrap();
                         continue;
                     };
 
                     if *ty == ConnectionType::MultiNet && *dir != PortDirection::Out {
-                        Report::build(ReportKind::Error, connection.coordinate.clone())
-                            .with_config(Config::new().with_index_type(IndexType::Byte))
-                            .with_message("Unexpected multi-net connection!")
-                            .with_label(
-                                Label::new(connection.coordinate.clone())
-                                    .with_message(format!(
-                                        "'{port_name}' is not an out port fror '{}' therefore it \
-                                         cannot be a multinet connection",
-                                        builtin.path()
-                                    ))
-                                    .with_color(Color::Red)
-                            )
-                            .finish()
-                            .eprint(&mut self.project.cache)
-                            .unwrap();
+                        get_error!(
+                            connection.coordinate => "Unexpected multi-net connection";
+                            connection.coordinate => error format!("'{port_name} is not an out port for '{bpath}' therefore it cannot be a multi-net connection")
+                        )
+                        .eprint(&mut self.project.cache)
+                        .unwrap();
                         continue;
                     }
 
@@ -975,27 +738,13 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
 
                     // Assert the length
                     if vec.len() != *expected_size as usize {
-                        Report::build(ReportKind::Error, to.coordinate.clone())
-                            .with_config(Config::new().with_index_type(IndexType::Byte))
-                            .with_message("Mismatched connection sizes")
-                            .with_label(
-                                Label::new(to.coordinate.clone())
-                                    .with_message(format!("This signal is of length {}", vec.len()))
-                                    .with_color(Color::Red)
-                            )
-                            .with_label(
-                                Label::new(connection.coordinate.clone())
-                                    .with_message(format!(
-                                        "'{port_name}' expects a signal of length {} for '{}'",
-                                        *expected_size,
-                                        builtin.path()
-                                    ))
-                                    .with_color(Color::Cyan)
-                                    .with_order(1)
-                            )
-                            .finish()
-                            .eprint(&mut self.project.cache)
-                            .unwrap();
+                        get_error!(
+                            to.coordinate => "Mismatched connection sizes";
+                            to.coordinate => error format!("This signal is of length {}", vec.len()),
+                            connection.coordinate => note format!("'{port_name} expects a signal of length {expected_size} for '{bpath}'")
+                        )
+                        .eprint(&mut self.project.cache)
+                        .unwrap();
                         continue;
                     }
                     // Finally for all the members that are connected add this instantiation to the
@@ -1024,19 +773,12 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                 // TODO: Combine this and the previous section
                 // We now have to first dump an error list about using generics here
                 for (name, (_, location)) in combined_generics {
-                    Report::build(ReportKind::Error, location.clone())
-                        .with_message("Use of generic on structural module")
-                        .with_label(
-                            Label::new(location.clone())
-                                .with_message(format!(
-                                    "Cannot use generic '{name}' on structural module '{module}' \
-                                     as structural-ihdl does not support user-defined generics"
-                                ))
-                                .with_color(Color::Red)
-                        )
-                        .finish()
-                        .eprint(&mut self.project.cache)
-                        .unwrap();
+                    get_error!(
+                        location => "Use of generic on structural module";
+                        location => error format!("Cannot use generic '{name}' on structural module '{module}' as SIHDL does not support user-defined generics")
+                    )
+                    .eprint(&mut self.project.cache)
+                    .unwrap();
                 }
                 // And now we go crazy
                 let ports = structural
@@ -1050,67 +792,39 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                         name: port_name,
                         to,
                         ty
-                    } = &connection.data
+                    } = &connection.value
                     else {
                         unreachable!()
                     };
                     if *ty == ConnectionType::MultiNet {
-                        Report::build(ReportKind::Error, connection.coordinate.clone())
-                            .with_config(Config::new().with_index_type(IndexType::Byte))
-                            .with_message("Unexpected multi-net connection")
-                            .with_label(
-                                Label::new(connection.coordinate.clone())
-                                    .with_message(
-                                        "User-defined components don't support multi-net \
-                                         connections"
-                                    )
-                                    .with_color(Color::Red)
-                            )
-                            .finish()
-                            .eprint(&mut self.project.cache)
-                            .unwrap();
+                        get_error!(
+                            connection.coordinate => "Unexpected multi-net connection!";
+                            connection.coordinate => error "Structural modules do not support multi-net connections"
+                        )
+                        .eprint(&mut self.project.cache)
+                        .unwrap();
                         continue;
                     }
 
                     if let Some(old_loc) = already_connected.get(port_name) {
                         // Throw an error here
-                        Report::build(ReportKind::Error, connection.coordinate.clone())
-                            .with_config(Config::new().with_index_type(IndexType::Byte))
-                            .with_message("Duplicate connection")
-                            .with_label(
-                                Label::new(connection.coordinate.clone())
-                                    .with_message(format!("Duplicate connection for '{port_name}'"))
-                                    .with_color(Color::Red)
-                            )
-                            .with_label(
-                                Label::new(old_loc.clone())
-                                    .with_message(format!(
-                                        "'{port_name}' was connected here originally"
-                                    ))
-                                    .with_color(Color::Cyan)
-                                    .with_order(1)
-                            )
-                            .finish()
-                            .eprint(&mut self.project.cache)
-                            .unwrap();
-                        continue;
+                        get_error!(
+                            connection.coordinate => "Duplicate connection";
+                            connection.coordinate => error format!("Duplicate connection for '{port_name}'"),
+                            old_loc => note format!("'{port_name}' was connected here originally")
+                        )
+                        .eprint(&mut self.project.cache)
+                        .unwrap();
                     }
                     already_connected.insert(port_name.clone(), connection.coordinate.clone());
 
                     let Some((expected_size, definition_location)) = ports.get(port_name) else {
-                        Report::build(ReportKind::Error, connection.coordinate.clone())
-                            .with_config(Config::new().with_index_type(IndexType::Byte))
-                            .with_message("Unknown port")
-                            .with_label(
-                                Label::new(connection.coordinate.clone())
-                                    .with_message(format!(
-                                        "Port '{port_name}' does not exist for '{module}'",
-                                    ))
-                                    .with_color(Color::Red)
-                            )
-                            .finish()
-                            .eprint(&mut self.project.cache)
-                            .unwrap();
+                        get_error!(
+                            connection.coordinate => "Unknown port";
+                            connection.coordinate => error format!("Port '{port_name}' does not exist for '{module}'")
+                        )
+                        .eprint(&mut self.project.cache)
+                        .unwrap();
                         continue;
                     };
 
@@ -1120,34 +834,14 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
 
                     // Assert the length, giving a nice error message too
                     if vec.len() != *expected_size as usize {
-                        Report::build(ReportKind::Error, to.coordinate.clone())
-                            .with_config(Config::new().with_index_type(IndexType::Byte))
-                            .with_message("Mismatched connection sizes")
-                            .with_label(
-                                Label::new(to.coordinate.clone())
-                                    .with_message(format!("This signal is of length {}", vec.len()))
-                                    .with_color(Color::Red)
-                            )
-                            .with_label(
-                                Label::new(connection.coordinate.clone())
-                                    .with_message(format!(
-                                        "Going into port '{port_name}' of '{module}'"
-                                    ))
-                                    .with_color(Color::Cyan)
-                                    .with_order(1)
-                            )
-                            .with_label(
-                                Label::new(definition_location.clone())
-                                    .with_message(format!(
-                                        "'{port_name}' is defined here with a signal length of {}",
-                                        *expected_size
-                                    ))
-                                    .with_color(Color::Cyan)
-                                    .with_order(2)
-                            )
-                            .finish()
-                            .eprint(&mut self.project.cache)
-                            .unwrap();
+                        get_error!(
+                            to.coordinate => "Mismatched connection sizes";
+                            to.coordinate => error format!("This signal is of length {}", vec.len()),
+                            connection.coordinate => note format!("Going into port '{port_name}' of '{module}"),
+                            definition_location => note format!("'{port_name}' is defined here with a signal length of {expected_size}")
+                        )
+                        .eprint(&mut self.project.cache)
+                        .unwrap();
                         continue;
                     }
                     // Finally for all the members that are connected add this instantiation to the
@@ -1171,14 +865,14 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
         let NodeData::ModuleDeclaration {
             path: _,
             statements: stmts
-        } = &tree.data
+        } = &tree.value
         else {
             unreachable!()
         };
 
         for stmt in stmts.iter() {
             let c = stmt.coordinate.clone();
-            match &stmt.data {
+            match &stmt.value {
                 NodeData::Error => { /* Do nothing in this case */ }
                 NodeData::ModuleDeclaration { .. } => {
                     unreachable!()

@@ -1,7 +1,7 @@
 ﻿use crate::{
     ast::{BaseType, ConnectionType, Node, NodeData, PortDirection},
     data_types::BitString,
-    lexer::{Coordinate, Token, TokenData, TokenData::Module},
+    lexer::{Token, TokenData, TokenData::Module},
 };
 use ariadne::Span;
 use chumsky::{
@@ -14,6 +14,7 @@ use chumsky::{
     primitive::select,
     select,
 };
+use ihdl_common::Coordinate;
 use logos::Logos;
 use std::{collections::HashSet, rc::Rc};
 
@@ -48,9 +49,9 @@ where
     E: extra::ParserExtra<'tokens, I>
 {
     fn spanned(self) -> impl Parser<'tokens, I, Node, E> {
-        self.map_with(|data, e| Node {
+        self.map_with(|value, e| Node {
             coordinate: e.span(),
-            data
+            value
         })
     }
 }
@@ -132,7 +133,7 @@ where
             .then(range.clone().or_not())
             .map_with(|(base, vec), e| match vec {
                 Some(v) => Node {
-                    data: NodeData::VectorType {
+                    value: NodeData::VectorType {
                         base: Box::new(base),
                         range: Box::new(v)
                     },
@@ -200,7 +201,7 @@ where
             rule!(
                 postfix = atom.foldl_with(range.clone().repeated(), |lhs, sub, e| Node {
                     coordinate: e.span(),
-                    data: NodeData::SignalVector {
+                    value: NodeData::SignalVector {
                         base: Box::new(lhs),
                         range: Box::new(sub)
                     }
@@ -214,7 +215,7 @@ where
                         .repeated(),
                     |lhs, rhs, e| Node {
                         coordinate: e.span(),
-                        data: NodeData::Concatenation(Box::new(lhs), Box::new(rhs))
+                        value: NodeData::Concatenation(Box::new(lhs), Box::new(rhs))
                     }
                 )
             );
@@ -225,7 +226,7 @@ where
                     .repeated(),
                 |lhs, rhs, e| Node {
                     coordinate: e.span(),
-                    data: NodeData::Aliasing(Box::new(lhs), Box::new(rhs))
+                    value: NodeData::Aliasing(Box::new(lhs), Box::new(rhs))
                 }
             )
         })
@@ -357,7 +358,7 @@ where
         .then(just(TokenData::Semicolon))
         .map_with(|_, e| Node {
             coordinate: e.span(),
-            data: NodeData::Error
+            value: NodeData::Error
         });
 
     let module_statement = choice((
@@ -397,12 +398,12 @@ pub(crate) fn parse_file(
             start: range.start,
             length: range.end - range.start
         },
-        data: res.unwrap_or_else(|x| TokenData::Error(x))
+        value: res.unwrap_or_else(|x| TokenData::Error(x))
     });
 
     // let stream = Stream::from_iter(token_iter).map(eoi, |tok| (tok.data, tok.coordinate));
     let stream = Input::map(Stream::from_iter(token_iter), eoi, |tok| {
-        (tok.data, tok.coordinate)
+        (tok.value, tok.coordinate)
     });
 
     parser()

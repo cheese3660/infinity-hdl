@@ -1,0 +1,2 @@
+﻿This provides some common utilities between IHDL and SIHDL for the purposes of sharing stuff like error printing and
+some other general stuff

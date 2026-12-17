@@ -1,6 +1,7 @@
 ﻿use crate::{
     ast::PortDirection,
     builtin::{BuiltinSet, GenericResolutionError, IhdlBuiltin, PortSpec},
+    project_config::ProjectConfig,
     world_builder::{BaseWorld, WorldPlacement},
 };
 use blotter_lib::{
@@ -84,7 +85,8 @@ where
 
     fn resolve_ports(
         &self,
-        generics: &HashMap<Rc<str>, u16>
+        generics: &HashMap<Rc<str>, u16>,
+        config: &ProjectConfig
     ) -> (
         SmallVec<[PortSpec; 3]>,
         SmallVec<[GenericResolutionError; 1]>
@@ -97,19 +99,26 @@ where
         (ports, errors)
     }
 
-    fn cells_size(&self, generics: &HashMap<Rc<str>, u16>) -> (i32, i32) {
-        (1, 2)
+    fn cells_size(&self, generics: &HashMap<Rc<str>, u16>, config: &ProjectConfig) -> (i32, i32) {
+        (1, if config.compact_circuits { 1 } else { 2 })
     }
 
     fn instantiate_into(
         &self,
         generics: &HashMap<Rc<str>, u16>,
+        config: &ProjectConfig,
         mut world_placement: WorldPlacement<C>
     ) -> SmallVec<[ComponentHandle; 2]> {
         smallvec![world_placement.resolve(Inverter, world_placement.offset, UP)]
     }
 
-    fn address(&self, generics: &HashMap<Rc<str>, u16>, port: u16, bit: u16) -> (i32, Pin) {
+    fn address(
+        &self,
+        generics: &HashMap<Rc<str>, u16>,
+        config: &ProjectConfig,
+        port: u16,
+        bit: u16
+    ) -> (i32, Pin) {
         if port == 0 {
             (0, Pin::create(PinType::Input, 0))
         } else {
@@ -117,7 +126,7 @@ where
         }
     }
 
-    fn port_id(&self, generics: &HashMap<Rc<str>, u16>, port: &str) -> u16 {
+    fn port_id(&self, generics: &HashMap<Rc<str>, u16>, config: &ProjectConfig, port: &str) -> u16 {
         if port == "In" { 0 } else { 1 }
     }
 }
@@ -143,7 +152,8 @@ where
 
     fn resolve_ports(
         &self,
-        generics: &HashMap<Rc<str>, u16>
+        generics: &HashMap<Rc<str>, u16>,
+        config: &ProjectConfig
     ) -> (
         SmallVec<[PortSpec; 3]>,
         SmallVec<[GenericResolutionError; 1]>
@@ -156,19 +166,30 @@ where
         (ports, errors)
     }
 
-    fn cells_size(&self, generics: &HashMap<Rc<str>, u16>) -> (i32, i32) {
-        (2, 3)
+    fn cells_size(&self, generics: &HashMap<Rc<str>, u16>, config: &ProjectConfig) -> (i32, i32) {
+        (2, if config.compact_circuits { 1 } else { 3 })
     }
 
     fn instantiate_into(
         &self,
         generics: &HashMap<Rc<str>, u16>,
+        config: &ProjectConfig,
         mut world_placement: WorldPlacement<C>
     ) -> SmallVec<[ComponentHandle; 2]> {
-        smallvec![world_placement.resolve(XorGate, world_placement.offset + ONE_FORWARD, UP)]
+        if config.compact_circuits {
+            smallvec![world_placement.resolve(XorGate, world_placement.offset, UP)]
+        } else {
+            smallvec![world_placement.resolve(XorGate, world_placement.offset + ONE_FORWARD, UP)]
+        }
     }
 
-    fn address(&self, generics: &HashMap<Rc<str>, u16>, port: u16, bit: u16) -> (i32, Pin) {
+    fn address(
+        &self,
+        generics: &HashMap<Rc<str>, u16>,
+        config: &ProjectConfig,
+        port: u16,
+        bit: u16
+    ) -> (i32, Pin) {
         if port == 0 {
             (0, Pin::create(PinType::Input, 0))
         } else if port == 1 {
@@ -178,7 +199,7 @@ where
         }
     }
 
-    fn port_id(&self, generics: &HashMap<Rc<str>, u16>, port: &str) -> u16 {
+    fn port_id(&self, generics: &HashMap<Rc<str>, u16>, config: &ProjectConfig, port: &str) -> u16 {
         if port == "A" {
             0
         } else if port == "B" {
@@ -216,7 +237,8 @@ where
 
     fn resolve_ports(
         &self,
-        generics: &HashMap<Rc<str>, u16>
+        generics: &HashMap<Rc<str>, u16>,
+        config: &ProjectConfig
     ) -> (
         SmallVec<[PortSpec; 3]>,
         SmallVec<[GenericResolutionError; 1]>
@@ -224,7 +246,7 @@ where
         // If we don't have generics, we default to 2
         let size = Self::port_size(generics);
         let mut errors = SmallVec::new();
-        if size < 2 || size > 4 {
+        if !config.and_anarchy && (size < 2 || size > 4) {
             errors.push(GenericResolutionError::OutOfBounds {
                 which: "InputCount",
                 lower_bound: 2,
@@ -248,25 +270,36 @@ where
         )
     }
 
-    fn cells_size(&self, generics: &HashMap<Rc<str>, u16>) -> (i32, i32) {
+    fn cells_size(&self, generics: &HashMap<Rc<str>, u16>, config: &ProjectConfig) -> (i32, i32) {
         let size = Self::port_size(generics);
-        match size {
-            2 => (1, 3),
-            _ => (2, 3)
-        }
+        (
+            size.div_ceil(2) as i32,
+            if config.compact_circuits { 1 } else { 3 }
+        )
     }
 
     fn instantiate_into(
         &self,
         generics: &HashMap<Rc<str>, u16>,
+        config: &ProjectConfig,
         mut world_placement: WorldPlacement<C>
     ) -> SmallVec<[ComponentHandle; 2]> {
         let size = Self::port_size(generics);
         let comp = AndGate::new(size);
-        smallvec![world_placement.resolve(comp, world_placement.offset + ONE_FORWARD, UP)]
+        if config.compact_circuits {
+            smallvec![world_placement.resolve(comp, world_placement.offset, UP)]
+        } else {
+            smallvec![world_placement.resolve(comp, world_placement.offset + ONE_FORWARD, UP)]
+        }
     }
 
-    fn address(&self, generics: &HashMap<Rc<str>, u16>, port: u16, bit: u16) -> (i32, Pin) {
+    fn address(
+        &self,
+        generics: &HashMap<Rc<str>, u16>,
+        config: &ProjectConfig,
+        port: u16,
+        bit: u16
+    ) -> (i32, Pin) {
         if port == 0 {
             (0, Pin::create(PinType::Input, bit))
         } else {
@@ -274,7 +307,7 @@ where
         }
     }
 
-    fn port_id(&self, generics: &HashMap<Rc<str>, u16>, port: &str) -> u16 {
+    fn port_id(&self, generics: &HashMap<Rc<str>, u16>, config: &ProjectConfig, port: &str) -> u16 {
         if port == "In" { 0 } else { 1 }
     }
 }
@@ -306,7 +339,8 @@ where
 
     fn resolve_ports(
         &self,
-        generics: &HashMap<Rc<str>, u16>
+        generics: &HashMap<Rc<str>, u16>,
+        config: &ProjectConfig
     ) -> (
         SmallVec<[PortSpec; 3]>,
         SmallVec<[GenericResolutionError; 1]>
@@ -322,21 +356,28 @@ where
         (smallvec![SINGLE_IN, SINGLE_OUT], errors)
     }
 
-    fn cells_size(&self, generics: &HashMap<Rc<str>, u16>) -> (i32, i32) {
-        (1, 3)
+    fn cells_size(&self, generics: &HashMap<Rc<str>, u16>, config: &ProjectConfig) -> (i32, i32) {
+        (1, 1)
     }
 
     fn instantiate_into(
         &self,
         generics: &HashMap<Rc<str>, u16>,
+        config: &ProjectConfig,
         mut world_placement: WorldPlacement<C>
     ) -> SmallVec<[ComponentHandle; 2]> {
         let delay = Self::get_delay(generics).unwrap_or(10);
         let comp = Delayer::new(delay);
-        smallvec![world_placement.resolve(comp, world_placement.offset + ONE_FORWARD, UP)]
+        smallvec![world_placement.resolve(comp, world_placement.offset, UP)]
     }
 
-    fn address(&self, generics: &HashMap<Rc<str>, u16>, port: u16, bit: u16) -> (i32, Pin) {
+    fn address(
+        &self,
+        generics: &HashMap<Rc<str>, u16>,
+        config: &ProjectConfig,
+        port: u16,
+        bit: u16
+    ) -> (i32, Pin) {
         if port == 0 {
             (0, Pin::create(PinType::Input, 0))
         } else {
@@ -344,7 +385,7 @@ where
         }
     }
 
-    fn port_id(&self, generics: &HashMap<Rc<str>, u16>, port: &str) -> u16 {
+    fn port_id(&self, generics: &HashMap<Rc<str>, u16>, config: &ProjectConfig, port: &str) -> u16 {
         if port == "In" { 0 } else { 1 }
     }
 }
@@ -375,7 +416,8 @@ where
 
     fn resolve_ports(
         &self,
-        generics: &HashMap<Rc<str>, u16>
+        generics: &HashMap<Rc<str>, u16>,
+        config: &ProjectConfig
     ) -> (
         SmallVec<[PortSpec; 3]>,
         SmallVec<[GenericResolutionError; 1]>
@@ -406,21 +448,32 @@ where
         )
     }
 
-    fn cells_size(&self, generics: &HashMap<Rc<str>, u16>) -> (i32, i32) {
-        (1, 3)
+    fn cells_size(&self, generics: &HashMap<Rc<str>, u16>, config: &ProjectConfig) -> (i32, i32) {
+        (1, if config.compact_circuits { 2 } else { 3 })
     }
 
     fn instantiate_into(
         &self,
         generics: &HashMap<Rc<str>, u16>,
+        config: &ProjectConfig,
         mut world_placement: WorldPlacement<C>
     ) -> SmallVec<[ComponentHandle; 2]> {
         let value = Self::get_value(generics);
         let comp = DLatch(value > 0);
-        smallvec![world_placement.resolve(comp, world_placement.offset + ONE_FORWARD, UP)]
+        if config.compact_circuits {
+            smallvec![world_placement.resolve(comp, world_placement.offset, UP)]
+        } else {
+            smallvec![world_placement.resolve(comp, world_placement.offset + ONE_FORWARD, UP)]
+        }
     }
 
-    fn address(&self, generics: &HashMap<Rc<str>, u16>, port: u16, bit: u16) -> (i32, Pin) {
+    fn address(
+        &self,
+        generics: &HashMap<Rc<str>, u16>,
+        config: &ProjectConfig,
+        port: u16,
+        bit: u16
+    ) -> (i32, Pin) {
         if port == 0 {
             (0, Pin::create(PinType::Input, 0))
         } else if port == 1 {
@@ -430,7 +483,7 @@ where
         }
     }
 
-    fn port_id(&self, generics: &HashMap<Rc<str>, u16>, port: &str) -> u16 {
+    fn port_id(&self, generics: &HashMap<Rc<str>, u16>, config: &ProjectConfig, port: &str) -> u16 {
         if port == "In" {
             0
         } else if port == "Write" {
@@ -461,7 +514,8 @@ where
 
     fn resolve_ports(
         &self,
-        generics: &HashMap<Rc<str>, u16>
+        generics: &HashMap<Rc<str>, u16>,
+        config: &ProjectConfig
     ) -> (
         SmallVec<[PortSpec; 3]>,
         SmallVec<[GenericResolutionError; 1]>
@@ -474,19 +528,30 @@ where
         (ports, errors)
     }
 
-    fn cells_size(&self, generics: &HashMap<Rc<str>, u16>) -> (i32, i32) {
-        (1, 3)
+    fn cells_size(&self, generics: &HashMap<Rc<str>, u16>, config: &ProjectConfig) -> (i32, i32) {
+        (1, if config.compact_circuits { 1 } else { 3 })
     }
 
     fn instantiate_into(
         &self,
         generics: &HashMap<Rc<str>, u16>,
+        config: &ProjectConfig,
         mut world_placement: WorldPlacement<C>
     ) -> SmallVec<[ComponentHandle; 2]> {
-        smallvec![world_placement.resolve(Randomizer, world_placement.offset + ONE_FORWARD, UP)]
+        if config.compact_circuits {
+            smallvec![world_placement.resolve(Randomizer, world_placement.offset, UP)]
+        } else {
+            smallvec![world_placement.resolve(Randomizer, world_placement.offset + ONE_FORWARD, UP)]
+        }
     }
 
-    fn address(&self, generics: &HashMap<Rc<str>, u16>, port: u16, bit: u16) -> (i32, Pin) {
+    fn address(
+        &self,
+        generics: &HashMap<Rc<str>, u16>,
+        config: &ProjectConfig,
+        port: u16,
+        bit: u16
+    ) -> (i32, Pin) {
         if port == 0 {
             (0, Pin::create(PinType::Input, 0))
         } else {
@@ -494,7 +559,7 @@ where
         }
     }
 
-    fn port_id(&self, generics: &HashMap<Rc<str>, u16>, port: &str) -> u16 {
+    fn port_id(&self, generics: &HashMap<Rc<str>, u16>, config: &ProjectConfig, port: &str) -> u16 {
         if port == "In" { 0 } else { 1 }
     }
 }
@@ -519,7 +584,8 @@ where
 
     fn resolve_ports(
         &self,
-        generics: &HashMap<Rc<str>, u16>
+        generics: &HashMap<Rc<str>, u16>,
+        config: &ProjectConfig
     ) -> (
         SmallVec<[PortSpec; 3]>,
         SmallVec<[GenericResolutionError; 1]>
@@ -548,19 +614,34 @@ where
         (ports, errors)
     }
 
-    fn cells_size(&self, generics: &HashMap<Rc<str>, u16>) -> (i32, i32) {
-        (1, 4)
+    fn cells_size(&self, generics: &HashMap<Rc<str>, u16>, config: &ProjectConfig) -> (i32, i32) {
+        (1, if config.compact_circuits { 2 } else { 4 })
     }
 
     fn instantiate_into(
         &self,
         generics: &HashMap<Rc<str>, u16>,
+        config: &ProjectConfig,
         mut world_placement: WorldPlacement<C>
     ) -> SmallVec<[ComponentHandle; 2]> {
-        smallvec![world_placement.resolve(Relay(false), world_placement.offset + ONE_FORWARD, UP)]
+        if config.compact_circuits {
+            smallvec![world_placement.resolve(Relay(false), world_placement.offset, UP)]
+        } else {
+            smallvec![world_placement.resolve(
+                Relay(false),
+                world_placement.offset + ONE_FORWARD,
+                UP
+            )]
+        }
     }
 
-    fn address(&self, generics: &HashMap<Rc<str>, u16>, port: u16, bit: u16) -> (i32, Pin) {
+    fn address(
+        &self,
+        generics: &HashMap<Rc<str>, u16>,
+        config: &ProjectConfig,
+        port: u16,
+        bit: u16
+    ) -> (i32, Pin) {
         if port == 0 {
             (0, Pin::create(PinType::Input, 0))
         } else if port == 1 {
@@ -570,7 +651,7 @@ where
         }
     }
 
-    fn port_id(&self, generics: &HashMap<Rc<str>, u16>, port: &str) -> u16 {
+    fn port_id(&self, generics: &HashMap<Rc<str>, u16>, config: &ProjectConfig, port: &str) -> u16 {
         if port == "Gate" {
             0
         } else if port == "A" {
@@ -601,7 +682,8 @@ where
 
     fn resolve_ports(
         &self,
-        generics: &HashMap<Rc<str>, u16>
+        generics: &HashMap<Rc<str>, u16>,
+        config: &ProjectConfig
     ) -> (
         SmallVec<[PortSpec; 3]>,
         SmallVec<[GenericResolutionError; 1]>
@@ -614,19 +696,30 @@ where
         (ports, errors)
     }
 
-    fn cells_size(&self, generics: &HashMap<Rc<str>, u16>) -> (i32, i32) {
-        (1, 3)
+    fn cells_size(&self, generics: &HashMap<Rc<str>, u16>, config: &ProjectConfig) -> (i32, i32) {
+        (1, if config.compact_circuits { 1 } else { 3 })
     }
 
     fn instantiate_into(
         &self,
         generics: &HashMap<Rc<str>, u16>,
+        config: &ProjectConfig,
         mut world_placement: WorldPlacement<C>
     ) -> SmallVec<[ComponentHandle; 2]> {
-        smallvec![world_placement.resolve(Buffer, world_placement.offset + ONE_FORWARD, UP)]
+        if config.compact_circuits {
+            smallvec![world_placement.resolve(Buffer, world_placement.offset, UP)]
+        } else {
+            smallvec![world_placement.resolve(Buffer, world_placement.offset + ONE_FORWARD, UP)]
+        }
     }
 
-    fn address(&self, generics: &HashMap<Rc<str>, u16>, port: u16, bit: u16) -> (i32, Pin) {
+    fn address(
+        &self,
+        generics: &HashMap<Rc<str>, u16>,
+        config: &ProjectConfig,
+        port: u16,
+        bit: u16
+    ) -> (i32, Pin) {
         if port == 0 {
             (0, Pin::create(PinType::Input, 0))
         } else {
@@ -634,7 +727,7 @@ where
         }
     }
 
-    fn port_id(&self, generics: &HashMap<Rc<str>, u16>, port: &str) -> u16 {
+    fn port_id(&self, generics: &HashMap<Rc<str>, u16>, config: &ProjectConfig, port: &str) -> u16 {
         if port == "In" { 0 } else { 1 }
     }
 }
@@ -659,7 +752,8 @@ where
 
     fn resolve_ports(
         &self,
-        generics: &HashMap<Rc<str>, u16>
+        generics: &HashMap<Rc<str>, u16>,
+        config: &ProjectConfig
     ) -> (
         SmallVec<[PortSpec; 3]>,
         SmallVec<[GenericResolutionError; 1]>
@@ -672,19 +766,30 @@ where
         (ports, errors)
     }
 
-    fn cells_size(&self, generics: &HashMap<Rc<str>, u16>) -> (i32, i32) {
-        (1, 4)
+    fn cells_size(&self, generics: &HashMap<Rc<str>, u16>, config: &ProjectConfig) -> (i32, i32) {
+        (1, if config.compact_circuits { 2 } else { 4 })
     }
 
     fn instantiate_into(
         &self,
         generics: &HashMap<Rc<str>, u16>,
+        config: &ProjectConfig,
         mut world_placement: WorldPlacement<C>
     ) -> SmallVec<[ComponentHandle; 2]> {
-        smallvec![world_placement.resolve(FastBuffer, world_placement.offset + ONE_FORWARD, UP)]
+        if config.compact_circuits {
+            smallvec![world_placement.resolve(FastBuffer, world_placement.offset, UP)]
+        } else {
+            smallvec![world_placement.resolve(FastBuffer, world_placement.offset + ONE_FORWARD, UP)]
+        }
     }
 
-    fn address(&self, generics: &HashMap<Rc<str>, u16>, port: u16, bit: u16) -> (i32, Pin) {
+    fn address(
+        &self,
+        generics: &HashMap<Rc<str>, u16>,
+        config: &ProjectConfig,
+        port: u16,
+        bit: u16
+    ) -> (i32, Pin) {
         if port == 0 {
             (0, Pin::create(PinType::Input, 0))
         } else {
@@ -692,7 +797,7 @@ where
         }
     }
 
-    fn port_id(&self, generics: &HashMap<Rc<str>, u16>, port: &str) -> u16 {
+    fn port_id(&self, generics: &HashMap<Rc<str>, u16>, config: &ProjectConfig, port: &str) -> u16 {
         if port == "In" { 0 } else { 1 }
     }
 

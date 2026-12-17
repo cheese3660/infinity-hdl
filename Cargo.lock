@@ -519,6 +519,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 
 [[package]]
+name = "ihdl-common"
+version = "0.1.0"
+dependencies = [
+ "ariadne",
+ "chumsky",
+]
+
+[[package]]
 name = "ihdl-structural"
 version = "0.1.0"
 dependencies = [
@@ -527,6 +535,7 @@ dependencies = [
  "blotter-lib",
  "cgmath",
  "chumsky",
+ "ihdl-common",
  "logos",
  "ptree",
  "smallbitvec",
@@ -542,6 +551,10 @@ dependencies = [
  "equivalent",
  "hashbrown 0.17.2",
 ]
+
+[[package]]
+name = "infinity-hdl"
+version = "0.1.0"
 
 [[package]]
 name = "is_terminal_polyfill"

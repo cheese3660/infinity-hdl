@@ -1,10 +1,10 @@
 ﻿use crate::{
     ast::PortDirection,
     builtin::IhdlBuiltin,
-    lexer::Coordinate,
     netlist::{LocalNetId, LocalNetMember},
     world_builder::BaseWorld,
 };
+use ihdl_common::Coordinate;
 use smallvec::SmallVec;
 use std::{collections::HashMap, rc::Rc};
 

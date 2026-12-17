@@ -10,4 +10,5 @@ pub mod module;
 pub mod netlist;
 pub mod parser;
 pub mod project;
+pub mod project_config;
 pub mod world_builder;

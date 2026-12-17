@@ -20,6 +20,7 @@ ptree.workspace = true
 blotter-lib.workspace = true
 cgmath.workspace = true
 smallvec.workspace = true
+ihdl-common.workspace = true
 
 [lints]
 workspace = true

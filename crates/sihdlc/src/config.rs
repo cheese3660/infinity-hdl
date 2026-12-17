@@ -1,6 +1,9 @@
 ﻿use blotter_lib::WorldType;
 use serde::{Deserialize, Serialize};
-use std::{collections::HashMap, path::PathBuf};
+use std::{
+    collections::{HashMap, HashSet},
+    path::PathBuf
+};
 
 #[derive(Serialize, Deserialize)]
 pub struct Config {
@@ -17,7 +20,9 @@ pub struct SourceConfig {
 
 #[derive(Serialize, Deserialize)]
 pub struct OptionsConfig {
-    pub world_type: String
+    pub world_type: String,
+    #[serde(default)]
+    pub flags: HashSet<String>
 }
 
 #[derive(Serialize, Deserialize)]
