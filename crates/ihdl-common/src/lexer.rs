@@ -1,4 +1,4 @@
-﻿use crate::Located;
+﻿use crate::{IhdlNumber, Located};
 use logos::{Lexer, Logos, Skip};
 use std::{fmt, fmt::Formatter};
 
@@ -149,7 +149,7 @@ pub enum TokenData<'src> {
     #[token("!=")]
     NotEquate,
     #[regex(r"[+-]?[0-9]+", |lex| lex.slice().parse().map_err(|_| LexError::InvalidInteger))]
-    Number(i64),
+    Number(IhdlNumber),
     #[regex(r"b'[01xX_]+'", |lex| {
         let s = lex.slice();
         &s[2..s.len() - 1]

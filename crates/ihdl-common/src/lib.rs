@@ -35,6 +35,20 @@ pub struct Coordinate {
     pub length: usize
 }
 
+thread_local! {
+    static SYNTHETIC_FILENAME: Rc<str> = Rc::from("<synthetic>");
+}
+
+impl Default for Coordinate {
+    fn default() -> Self {
+        Self {
+            filename: SYNTHETIC_FILENAME.with(Rc::clone),
+            start: 0,
+            length: 0
+        }
+    }
+}
+
 impl Display for Coordinate {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         write!(f, "{}:{}", self.filename, self.start)
@@ -177,12 +191,14 @@ impl<T> Located<T> {
 }
 
 pub trait Locatable {
-    fn location(&self) -> Option<&Coordinate>;
+    fn location(&self) -> Coordinate {
+        Coordinate::default()
+    }
 }
 
 impl<T> Locatable for Located<T> {
-    fn location(&self) -> Option<&Coordinate> {
-        Some(&self.coordinate)
+    fn location(&self) -> Coordinate {
+        self.coordinate.clone()
     }
 }
 
@@ -223,9 +239,31 @@ impl<T> Deref for Located<T> {
     }
 }
 
-#[derive(Default)]
+pub trait Synthetic: Sized {
+    fn synth(self) -> Located<Self> {
+        Located::new(Coordinate::default(), self)
+    }
+
+    fn at(self, span: &Coordinate) -> Located<Self> {
+        Located::new(span.clone(), self)
+    }
+}
+
+impl<T> Synthetic for T {}
+
 pub struct HybridCache {
     files: HashMap<Rc<str>, Source<String>>
+}
+
+impl Default for HybridCache {
+    fn default() -> Self {
+        let mut files = HashMap::new();
+        files.insert(
+            SYNTHETIC_FILENAME.with(Rc::clone),
+            Source::from("".to_owned())
+        );
+        Self { files }
+    }
 }
 
 impl HybridCache {
@@ -253,6 +291,7 @@ impl Cache<Rc<str>> for HybridCache {
     }
 }
 
+#[derive(Clone)]
 pub struct BitString {
     pub bits: SmallBitVec,
     pub dont_care: SmallBitVec
@@ -332,3 +371,5 @@ impl Display for BitString {
         Ok(())
     }
 }
+
+pub type IhdlNumber = i128;

@@ -1,7 +1,5 @@
 ﻿use blotter_lib::components::VanillaStore;
-use ihdl_common::pretty::PrettyPrint;
 use ihdl_structural::{builtin::circuitry::CircuitryBuiltins, project::Project};
-use pretty::Arena;
 
 const MAIN_MODULE: &str = r#"
 module Adder8;
@@ -152,11 +150,13 @@ fn main() {
         .ingest_builtin("FullAdder.sihdl", SUB_MODULE)
         .unwrap();
 
-    let arena = Arena::new();
-    let doc = full.to_doc(&arena);
-    let mut out = String::new();
-    doc.1.render_fmt(80, &mut out).unwrap();
-    println!("{}", out);
+    project.dump_all();
+
+    // let arena = Arena::new();
+    // let doc = full.to_doc(&arena);
+    // let mut out = String::new();
+    // doc.1.render_fmt(80, &mut out).unwrap();
+    // println!("{}", out);
 
     // project.dump_all()
 

@@ -1,6 +1,6 @@
 ﻿use crate::{
     module::Module,
-    netlist::{GlobalNetId, GlobalNetMember, LocalNetMember},
+    netlist::{GlobalNetId, GlobalNetMember, LocalNetMember, merge_nets},
     project::Project,
     world_builder::{BaseWorld, GridPlacement, WorldBuilder},
 };
@@ -52,73 +52,6 @@ impl<'a, C: BaseWorld> ElaborationContext<'a, C> {
         }
         self.generics.push(generics.clone());
         (self.generics.len() - 1) as u32
-    }
-
-    fn atomically_merge(
-        &mut self,
-        from: Vec<Option<GlobalNetId>>,
-        to: Vec<Option<GlobalNetId>>,
-        refs: &mut HashMap<Rc<str>, Vec<Option<GlobalNetId>>>
-    ) {
-        // Same merging algorithm as "merge_all_nets" in local_lowerer
-        assert_eq!(from.len(), to.len());
-
-        let num_nets = self.netlist.len();
-        let mut parent: Vec<usize> = (0..num_nets).collect();
-
-        fn find(parent: &mut [usize], mut x: usize) -> usize {
-            while parent[x] != x {
-                parent[x] = parent[parent[x]];
-                x = parent[x];
-            }
-            x
-        }
-
-        for (&na, &nb) in from.iter().zip(to.iter()) {
-            if let (Some(x), Some(y)) = (na, nb) {
-                let rx = find(&mut parent, x.0);
-                let ry = find(&mut parent, y.0);
-                if rx != ry {
-                    let (low, high) = (rx.min(ry), rx.max(ry));
-                    parent[high] = low;
-                }
-            }
-        }
-
-        let mut old_nets = std::mem::take(&mut self.netlist);
-        for i in 0..num_nets {
-            let root = find(&mut parent, i);
-            if root != i {
-                let moved = std::mem::take(&mut old_nets[i]);
-                old_nets[root].extend(&moved);
-            }
-        }
-
-        let mut remap = vec![GlobalNetId(0); num_nets];
-        for (i, net) in old_nets.into_iter().enumerate() {
-            if parent[i] == i {
-                let new_id = GlobalNetId(self.netlist.len());
-                self.netlist.push(net);
-                remap[i] = new_id;
-            }
-        }
-
-        for i in 0..num_nets {
-            remap[i] = remap[parent[i]];
-        }
-
-        // We now do the reference remapping
-        for (k, v) in refs.iter_mut() {
-            for id in v.iter_mut() {
-                match id {
-                    Some(id) => {
-                        *id = remap[id.0];
-                    }
-                    None => {}
-                }
-            }
-        }
-        // And bam! we have merged 2 nets
     }
 
     // This is the recursive elaboration engine, that gets everything down into
@@ -241,8 +174,19 @@ impl<'a, C: BaseWorld> ElaborationContext<'a, C> {
                     }
                 }
 
-                // And now we atomically merge
-                self.atomically_merge(from_join_vec, to_join_vec, &mut result_map);
+                merge_nets(
+                    &mut self.netlist,
+                    from_join_vec.as_slice(),
+                    to_join_vec.as_slice(),
+                    |to, from| to.extend(from.iter()),
+                    |remap| {
+                        for (_, value) in result_map.iter_mut() {
+                            for id in value.iter_mut() {
+                                *id = id.map(|id| remap[id.0]);
+                            }
+                        }
+                    }
+                );
 
                 result_map
             }

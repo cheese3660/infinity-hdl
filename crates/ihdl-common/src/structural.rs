@@ -8,21 +8,27 @@
         BinaryOperation,
         Connection,
         EntityStatement,
+        EntityStatementData,
         Expression,
         GenericParameter,
         ImportStatement,
+        ImportStatementData,
         ModDecData,
         ModuleDeclaration,
         ModuleStatement,
         PortStatement,
+        PortStatementData,
         Primary,
+        RoutingData,
         RoutingStatement,
         SignalDeclaration,
+        SignalDeclarationData,
         SignalInitialization,
+        SignalInitializationData,
         SynthType,
         UnaryOperation,
-        VectorType,
-    },
+        VectorType
+}
 };
 
 pub type StructuralModuleDeclaration = Located<ModDecData<StructuralModuleStatement>>;
@@ -42,17 +48,89 @@ pub enum StructuralModuleStatement {
 }
 
 impl Locatable for StructuralModuleStatement {
-    fn location(&self) -> Option<&Coordinate> {
+    fn location(&self) -> Coordinate {
         match self {
-            StructuralModuleStatement::Error => None,
+            StructuralModuleStatement::Error => Coordinate::default(),
             StructuralModuleStatement::ImportStatement(i) => i.location(),
             StructuralModuleStatement::PortStatement(p) => p.location(),
             StructuralModuleStatement::SignalDeclaration(s) => s.location(),
             StructuralModuleStatement::SignalInitialization(i) => i.location(),
             StructuralModuleStatement::RoutingStatement(r) => r.location(),
             StructuralModuleStatement::EntityStatement(e) => e.location(),
-            StructuralModuleStatement::Noop => None
+            StructuralModuleStatement::Noop => Coordinate::default()
         }
+    }
+}
+
+impl From<ImportStatementData> for StructuralModuleStatement {
+    fn from(value: ImportStatementData) -> Self {
+        Self::ImportStatement(value.into())
+    }
+}
+
+impl From<ImportStatement> for StructuralModuleStatement {
+    fn from(value: ImportStatement) -> Self {
+        Self::ImportStatement(value)
+    }
+}
+
+impl From<PortStatementData> for StructuralModuleStatement {
+    fn from(value: PortStatementData) -> Self {
+        Self::PortStatement(value.into())
+    }
+}
+
+impl From<PortStatement> for StructuralModuleStatement {
+    fn from(value: PortStatement) -> Self {
+        Self::PortStatement(value)
+    }
+}
+
+impl From<SignalDeclarationData> for StructuralModuleStatement {
+    fn from(value: SignalDeclarationData) -> Self {
+        Self::SignalDeclaration(value.into())
+    }
+}
+
+impl From<SignalDeclaration> for StructuralModuleStatement {
+    fn from(value: SignalDeclaration) -> Self {
+        Self::SignalDeclaration(value)
+    }
+}
+
+impl From<SignalInitializationData> for StructuralModuleStatement {
+    fn from(value: SignalInitializationData) -> Self {
+        Self::SignalInitialization(value.into())
+    }
+}
+
+impl From<SignalInitialization> for StructuralModuleStatement {
+    fn from(value: SignalInitialization) -> Self {
+        Self::SignalInitialization(value)
+    }
+}
+
+impl From<RoutingData> for StructuralModuleStatement {
+    fn from(value: RoutingData) -> Self {
+        Self::RoutingStatement(value.into())
+    }
+}
+
+impl From<RoutingStatement> for StructuralModuleStatement {
+    fn from(value: RoutingStatement) -> Self {
+        Self::RoutingStatement(value)
+    }
+}
+
+impl From<EntityStatementData> for StructuralModuleStatement {
+    fn from(value: EntityStatementData) -> Self {
+        Self::EntityStatement(value.into())
+    }
+}
+
+impl From<EntityStatement> for StructuralModuleStatement {
+    fn from(value: EntityStatement) -> Self {
+        Self::EntityStatement(value)
     }
 }
 
@@ -136,7 +214,7 @@ impl StructurallyValidate for SynthType {
     fn validate(&self, errors: &mut Vec<StructuralViolation>) -> bool {
         match self {
             SynthType::Base(base) => base.validate(errors),
-            SynthType::Vector(vec) => vec.as_ref().validate(errors),
+            SynthType::Vector(vec) => vec.validate(errors),
             SynthType::Array(a) => {
                 errors.push(StructuralViolation {
                     coordinate: a.coordinate.clone(),
@@ -221,7 +299,7 @@ impl StructurallyValidate for VectorType<BaseSynthType> {
                         },
                         _ => {
                             errors.push(StructuralViolation {
-                                coordinate: bin.value.left.location().unwrap().clone(),
+                                coordinate: bin.value.left.location().clone(),
                                 value: "Non-literal vector ranges are not allowed in Structural \
                                         IHDL"
                             });
@@ -256,7 +334,7 @@ impl StructurallyValidate for VectorType<BaseSynthType> {
                         },
                         _ => {
                             errors.push(StructuralViolation {
-                                coordinate: bin.value.right.location().unwrap().clone(),
+                                coordinate: bin.value.right.location().clone(),
                                 value: "Non-literal vector ranges are not allowed in Structural \
                                         IHDL"
                             });
@@ -275,7 +353,7 @@ impl StructurallyValidate for VectorType<BaseSynthType> {
             },
             _ => {
                 errors.push(StructuralViolation {
-                    coordinate: self.value.bounds.location().unwrap().clone(),
+                    coordinate: self.value.bounds.location().clone(),
                     value: "Non-literal vector ranges are not allowed in Structural IHDL"
                 });
                 false
@@ -388,7 +466,7 @@ impl StructurallyValidate for Expression {
                                     },
                                     _ => {
                                         errors.push(StructuralViolation {
-                                            coordinate: b.value.left.location().unwrap().clone(),
+                                            coordinate: b.value.left.location().clone(),
                                             value: "Non-literal indexes are not allowed in \
                                                     Structural IHDL"
                                         });
@@ -424,7 +502,7 @@ impl StructurallyValidate for Expression {
                                     },
                                     _ => {
                                         errors.push(StructuralViolation {
-                                            coordinate: b.value.left.location().unwrap().clone(),
+                                            coordinate: b.value.left.location().clone(),
                                             value: "Non-literal indexes are not allowed in \
                                                     Structural IHDL"
                                         });
@@ -444,7 +522,7 @@ impl StructurallyValidate for Expression {
                         },
                         _ => {
                             errors.push(StructuralViolation {
-                                coordinate: binop.value.right.location().unwrap().clone(),
+                                coordinate: binop.value.right.location().clone(),
                                 value: "Non-literal indexes are not allowed in Structural IHDL"
                             });
                             false
@@ -549,7 +627,7 @@ impl StructurallyValidate for GenericParameter {
                 Primary::Number(_) => true,
                 _ => {
                     errors.push(StructuralViolation {
-                        coordinate: p.location().unwrap().clone(),
+                        coordinate: p.location().clone(),
                         value: "Non-literal generic parameters are not allowed in Structural IHDL"
                     });
                     false
@@ -557,7 +635,7 @@ impl StructurallyValidate for GenericParameter {
             },
             _ => {
                 errors.push(StructuralViolation {
-                    coordinate: self.value.value.location().unwrap().clone(),
+                    coordinate: self.value.value.location().clone(),
                     value: "Non-literal generic parameters are not allowed in Structural IHDL"
                 });
                 false

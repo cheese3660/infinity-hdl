@@ -1,5 +1,6 @@
 ﻿use crate::{
     BitString,
+    IhdlNumber,
     Located,
     ast::{
         ArrayTypeData,
@@ -52,6 +53,14 @@ pub type Doc<'a> = DocBuilder<'a, Arena<'a>, ()>;
 
 pub trait PrettyPrint {
     fn to_doc<'a>(&self, alloc: &'a Arena<'a>) -> Doc<'a>;
+
+    fn render(&self) -> String {
+        let arena = Arena::new();
+        let doc = self.to_doc(&arena);
+        let mut out = String::new();
+        doc.1.render_fmt(80, &mut out).expect("formatting failed");
+        out
+    }
 }
 
 impl<T: PrettyPrint> PrettyPrint for Located<T> {
@@ -236,7 +245,7 @@ impl PrettyPrint for Primary {
     }
 }
 
-impl PrettyPrint for i64 {
+impl PrettyPrint for IhdlNumber {
     fn to_doc<'a>(&self, alloc: &'a Arena<'a>) -> Doc<'a> {
         alloc.text(format!("{self}"))
     }

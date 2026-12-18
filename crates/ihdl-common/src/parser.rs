@@ -418,8 +418,7 @@ where
 {
     recursive(|ty| {
         choice((
-            vector_type_parser(expr_parser(), base_synth_type_parser())
-                .map(|x| SynthType::Vector(Box::new(x))),
+            vector_type_parser(expr_parser(), base_synth_type_parser()).map(SynthType::Vector),
             base_synth_type_parser().map(SynthType::Base),
             array_type_parser(expr_parser(), ty).map(|x| SynthType::Array(Box::new(x)))
         ))
@@ -436,8 +435,7 @@ where
 {
     recursive(|ty| {
         choice((
-            vector_type_parser(expr.clone(), base_gen_type_parser())
-                .map(|x| GeneralType::Vector(Box::new(x))),
+            vector_type_parser(expr.clone(), base_gen_type_parser()).map(GeneralType::Vector),
             base_gen_type_parser().map(GeneralType::Base),
             array_type_parser(expr.clone(), ty).map(|x| GeneralType::Array(Box::new(x)))
         ))

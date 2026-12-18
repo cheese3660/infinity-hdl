@@ -2,6 +2,7 @@
 
 use crate::{
     BitString,
+    IhdlNumber,
     Located,
     ast::{
         ArrayTypeData,
@@ -160,7 +161,7 @@ impl ToPTree for SynthType {
 
 impl<T: ToPTree> ToPTree for ArrayTypeData<T> {
     fn build_node(&self, builder: &mut TreeBuilder) {
-        builder.begin_child("Array()".to_string());
+        builder.begin_child("Array".to_string());
         self.base.build_node(builder);
         self.length.build_node(builder);
         builder.end_child();
@@ -170,14 +171,14 @@ impl<T: ToPTree> ToPTree for ArrayTypeData<T> {
 impl ToPTree for BaseSynthTy {
     fn build_node(&self, builder: &mut TreeBuilder) {
         match self {
-            BaseSynthTy::Bit => builder.add_empty_child("BitType()".to_string())
+            BaseSynthTy::Bit => builder.add_empty_child("BitType".to_string())
         };
     }
 }
 
 impl<T: ToPTree> ToPTree for VectorTypeData<T> {
     fn build_node(&self, builder: &mut TreeBuilder) {
-        builder.begin_child("Vector()".to_string());
+        builder.begin_child("Vector".to_string());
         self.base.build_node(builder);
         self.bounds.build_node(builder);
         builder.end_child();
@@ -209,7 +210,7 @@ impl ToPTree for Primary {
     }
 }
 
-impl ToPTree for i64 {
+impl ToPTree for IhdlNumber {
     fn build_node(&self, builder: &mut TreeBuilder) {
         builder.add_empty_child(format!("{self}"));
     }
@@ -217,13 +218,13 @@ impl ToPTree for i64 {
 
 impl ToPTree for Rc<str> {
     fn build_node(&self, builder: &mut TreeBuilder) {
-        builder.begin_child(format!("{}", self));
+        builder.add_empty_child(format!("{}", self));
     }
 }
 
 impl ToPTree for BitString {
     fn build_node(&self, builder: &mut TreeBuilder) {
-        builder.begin_child(format!("{}", self));
+        builder.add_empty_child(format!("{}", self));
     }
 }
 

@@ -306,8 +306,8 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                 if a.len() != b.len() {
                     get_error!(
                         loc => "Cannot alias signals of different lengths",
-                        left.location().unwrap() => error("Signal has length {}", a.len()),
-                        right.location().unwrap() => error("Signal has length {}", b.len())
+                        left.location() => error("Signal has length {}", a.len()),
+                        right.location() => error("Signal has length {}", b.len())
                     )
                     .eprint(&mut self.project.cache)
                     .unwrap();
@@ -340,8 +340,8 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                 None => {
                     get_error!(
                         loc => "Cannot alias 2 no connects without known target length",
-                        left.location().unwrap() => error("No connect"),
-                        right.location().unwrap() => error("No connect")
+                        left.location() => error("No connect"),
+                        right.location() => error("No connect")
                     )
                     .eprint(&mut self.project.cache)
                     .unwrap();
@@ -357,7 +357,7 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
         target_size: Option<u16>
     ) -> Option<Vec<Option<LocalNetId>>> {
         // let loc = expr.coordinate.clone();
-        let loc = expr.location().unwrap();
+        let loc = expr.location();
 
         match expr {
             Expression::Primary(Primary::Identifier(i)) => {
@@ -398,7 +398,7 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                     if down_to > from {
                         get_error!(
                                 loc => "Reversed indexing",
-                                range.location().unwrap() => error("{down_to} > {from} which is in reverse order")
+                                range.location() => error("{down_to} > {from} which is in reverse order")
                             )
                             .eprint(&mut self.project.cache)
                             .unwrap();
@@ -411,8 +411,8 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                             if from >= b.len() as u16 {
                                 get_error!(
                                     loc => "Vector index out of range",
-                                    range.location().unwrap() => error("Vector index {from} out of range"),
-                                    binop.left.location().unwrap() => note("This has range [{}:0]", b.len() - 1)
+                                    range.location() => error("Vector index {from} out of range"),
+                                    binop.left.location() => note("This has range [{}:0]", b.len() - 1)
                                 )
                                     .eprint(&mut self.project.cache)
                                     .unwrap();
@@ -420,8 +420,8 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                             if down_to >= b.len() as u16 {
                                 get_error!(
                                 loc => "Vector index out of range",
-                                    range.location().unwrap() => error("Vector index {down_to} out of range"),
-                                    binop.left.location().unwrap() => note("This has range [{}:0]", b.len() - 1)
+                                    range.location() => error("Vector index {down_to} out of range"),
+                                    binop.left.location() => note("This has range [{}:0]", b.len() - 1)
                             )
                                     .eprint(&mut self.project.cache)
                                     .unwrap();
@@ -465,8 +465,8 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                             None => {
                                 get_error!(
                                 loc => "Cannot concatenate with no connect without known target size",
-                                binop.right.location().unwrap() => error("No connect"),
-                                binop.left.location().unwrap() => note("Known signal")
+                                binop.right.location() => error("No connect"),
+                                binop.left.location() => note("Known signal")
                             )
                                     .eprint(&mut self.project.cache)
                                     .unwrap();
@@ -484,8 +484,8 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                             None => {
                                 get_error!(
                                 loc => "Cannot concatenate with no connect without known target size",
-                                binop.left.location().unwrap() => error("No connect"),
-                                binop.right.location().unwrap() => note("Known signal")
+                                binop.left.location() => error("No connect"),
+                                binop.right.location() => note("Known signal")
                             )
                                     .eprint(&mut self.project.cache)
                                     .unwrap();
@@ -527,7 +527,7 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
         let Some(to_store) = from_signals else {
             get_error!(
                 coordinate => "Cannot infer signal type",
-                init.location().unwrap() => error("This signal does not have a set size")
+                init.location() => error("This signal does not have a set size")
             )
             .eprint(&mut self.project.cache)
             .unwrap();
@@ -643,7 +643,7 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                 true
             };
 
-            let locations = (coordinate, name_loc, connection.location().unwrap());
+            let locations = (coordinate, name_loc, &connection.location());
 
             if *ty == ConnectionType::MultiNet && !allow_multi(name) {
                 on_disallowed_multi(self, name, locations);
