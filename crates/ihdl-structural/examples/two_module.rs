@@ -1,6 +1,7 @@
-﻿use blotter_lib::{WorldType, components::VanillaStore};
+﻿use blotter_lib::components::VanillaStore;
+use ihdl_common::pretty::PrettyPrint;
 use ihdl_structural::{builtin::circuitry::CircuitryBuiltins, project::Project};
-use std::{fs, rc::Rc};
+use pretty::Arena;
 
 const MAIN_MODULE: &str = r#"
 module Adder8;
@@ -147,16 +148,24 @@ fn main() {
     let mut project: Project<VanillaStore> = Project::new();
     project.add_builtins::<CircuitryBuiltins>();
     project.ingest_builtin("Adder8.sihdl", MAIN_MODULE).unwrap();
-    project
+    let full = project
         .ingest_builtin("FullAdder.sihdl", SUB_MODULE)
         .unwrap();
-    // project.dump_all()
-    project.logically_lower_module(Rc::from("Adder8")).unwrap();
 
-    // project.dump_lowered_modules()
-    let result = project
-        .elaborate_module(Rc::from("Adder8"), WorldType::World)
-        .unwrap();
-    let built = result.build::<Vec<u8>>();
-    fs::write(SAVE_PATH, built).unwrap()
+    let arena = Arena::new();
+    let doc = full.to_doc(&arena);
+    let mut out = String::new();
+    doc.1.render_fmt(80, &mut out).unwrap();
+    println!("{}", out);
+
+    // project.dump_all()
+
+    // project.logically_lower_module(Rc::from("Adder8")).unwrap();
+    //
+    // // project.dump_lowered_modules()
+    // let result = project
+    //     .elaborate_module(Rc::from("Adder8"), WorldType::World)
+    //     .unwrap();
+    // let built = result.build::<Vec<u8>>();
+    // fs::write(SAVE_PATH, built).unwrap()
 }

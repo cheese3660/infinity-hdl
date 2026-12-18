@@ -1,17 +1,16 @@
 ﻿use crate::{
-    ast::PortDirection,
     builtin::IhdlBuiltin,
     netlist::{LocalNetId, LocalNetMember},
     world_builder::BaseWorld,
 };
-use ihdl_common::Coordinate;
+use ihdl_common::{Coordinate, ast::PortDir};
 use smallvec::SmallVec;
 use std::{collections::HashMap, rc::Rc};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct PortSpec {
     pub name: &'static str,
-    pub direction: PortDirection,
+    pub direction: PortDir,
     pub width: u16
 }
 
@@ -33,7 +32,7 @@ pub enum Module<C: BaseWorld> {
 pub struct StructuralPort {
     pub name: Rc<str>,
     pub definition_location: Coordinate,
-    pub direction: PortDirection,
+    pub direction: PortDir,
     pub size: u16
 }
 
@@ -64,9 +63,9 @@ impl<C: BaseWorld> Module<C> {
                         "    {}: {} of size {}",
                         p.name,
                         match p.direction {
-                            PortDirection::In => "in",
-                            PortDirection::Out => "out",
-                            PortDirection::Inout => "inout"
+                            PortDir::In => "in",
+                            PortDir::Out => "out",
+                            PortDir::Inout => "inout"
                         },
                         p.size
                     )

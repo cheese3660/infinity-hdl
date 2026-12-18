@@ -1,20 +1,47 @@
 ﻿use crate::{
-    ast::{ConnectionType, Node, NodeData, PortDirection},
     module::{GenericResolutionError, Module, StructuralModule, StructuralPort},
-    netlist::{LocalNetId, LocalNetMember},
+    netlist::{LocalNetId, LocalNetMember, merge_nets},
     project::{CircularDependency, ModuleImportError, Project},
     world_builder::BaseWorld,
 };
-use ariadne::{Color, Config, IndexType, Label, Report, ReportKind};
 use chumsky::container::Container;
-use ihdl_common::{Coordinate, get_error};
+use ihdl_common::{
+    Coordinate,
+    Locatable,
+    ast::{
+        BinaryOperation,
+        Connection,
+        ConnectionData,
+        ConnectionType,
+        EntityStatement,
+        EntityStatementData,
+        Expression,
+        GenericParameter,
+        GenericParameterData,
+        Ident,
+        ImportStatement,
+        ImportStatementData,
+        PortDir,
+        PortStatement,
+        PortStatementData,
+        Primary,
+        RoutingStatement,
+        SignalDeclaration,
+        SignalDeclarationData,
+        SignalInitialization,
+        SignalInitializationData,
+        SynthType,
+    },
+    get_error,
+    structural::{StructuralModuleDeclaration, StructuralModuleStatement},
+};
 use std::{collections::HashMap, rc::Rc};
 
 // What is the goal of this?
 // To lower stuff into their first form that is all the modules local nets
 pub(crate) struct LocalLoweringContext<'a, C: BaseWorld> {
     project: &'a mut Project<C>,
-    tree: Rc<Node>,
+    tree: Rc<StructuralModuleDeclaration>,
     name: Rc<str>,
     imports: HashMap<Rc<str>, Rc<Module<C>>>,
     // The coordinate is to track down multiple instantiation cases
@@ -30,7 +57,11 @@ pub(crate) struct LocalLoweringContext<'a, C: BaseWorld> {
 }
 
 impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
-    fn new(project: &'a mut Project<C>, tree: Rc<Node>, name: Rc<str>) -> Self {
+    fn new(
+        project: &'a mut Project<C>,
+        tree: Rc<StructuralModuleDeclaration>,
+        name: Rc<str>
+    ) -> Self {
         Self {
             project,
             tree,
@@ -45,32 +76,41 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
         }
     }
 
-    fn handle_import(&mut self, loc: Coordinate, path: &Rc<str>, alias: &Rc<str>) {
-        let (result, mut circ_deps) = self.project.resolve_module(Rc::clone(path));
+    fn handle_import(&mut self, stmt: &ImportStatement) {
+        let ImportStatement {
+            coordinate,
+            value:
+                ImportStatementData {
+                    import_path,
+                    name: Ident { value: name, .. }
+                }
+        } = stmt;
+        let (result, mut circ_deps) = self.project.resolve_module(Rc::clone(import_path));
         match result {
             Ok(o) => {
-                self.imports.insert(alias.clone(), Rc::clone(&o));
+                // TODO: Handle duplicate import aliases
+                self.imports.insert(stmt.name.value.clone(), Rc::clone(&o));
             }
             Err(e) => match e {
                 ModuleImportError::ModuleNotFound => {
                     get_error!(
-                        loc => "Module not found";
-                        loc => error format!("Module '{path}' not found!"))
+                        coordinate => "Module not found",
+                        coordinate => error("Module '{import_path}' not found!"))
                     .eprint(&mut self.project.cache)
                     .unwrap();
                 }
                 ModuleImportError::CircularDependency => {
-                    if path.as_ref() == self.name.as_ref() {
+                    if import_path.as_ref() == self.name.as_ref() {
                         get_error!(
-                            loc => "Circular dependency";
-                            loc => error format!("Importing '{path}' would cause a circular dependency")
+                            coordinate => "Circular dependency",
+                            coordinate => error("Importing '{import_path}' would cause a circular dependency")
                         )
-                        .eprint(&mut self.project.cache)
-                        .unwrap();
+                            .eprint(&mut self.project.cache)
+                            .unwrap();
                     } else {
                         self.circ_deps.push(CircularDependency {
-                            name: Rc::clone(path),
-                            import_path: vec![loc.clone()]
+                            name: Rc::clone(import_path),
+                            import_path: vec![coordinate.clone()]
                         })
                     }
                 }
@@ -79,12 +119,12 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
 
         for mut circ_dep in circ_deps {
             if circ_dep.name.as_ref() == self.name.as_ref() {
-                let mut builder =
-                    loc.start_error("Circular dependency")
-                        .with_label(loc.error_addendum(
-                            format!("Importing '{path}' would cause a circular dependency"),
-                            0
-                        ));
+                let mut builder = coordinate.start_error("Circular dependency").with_label(
+                    coordinate.error_addendum(
+                        format!("Importing '{import_path}' would cause a circular dependency"),
+                        0
+                    )
+                );
 
                 let mut order = 1;
                 while circ_dep.import_path.len() > 0 {
@@ -94,45 +134,78 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                 }
                 builder.finish().eprint(&mut self.project.cache).unwrap();
             } else {
-                circ_dep.import_path.push(loc.clone());
+                circ_dep.import_path.push(coordinate.clone());
                 self.circ_deps.push(circ_dep);
             }
         }
     }
 
-    fn get_range_bounds(&self, node: &Box<Node>) -> (u16, u16) {
-        let NodeData::Range { from, down_to } = &node.value else {
-            unreachable!()
-        };
-
-        (*from, *down_to)
+    fn get_range_bounds(&mut self, node: &Expression) -> (u16, u16) {
+        // This does require a bit more work after the AST move
+        match node {
+            Expression::Primary(Primary::Number(n)) => match u16::try_from(n.value) {
+                Ok(v) => (v, v),
+                Err(_) => {
+                    get_error!(n.coordinate => "Out of range integer", n.coordinate => error("{} is out of range for a port width", n.value)).eprint(&mut self.project.cache).unwrap();
+                    (0, 0)
+                }
+            },
+            Expression::Binary(b) => match b.op {
+                BinaryOperation::Range => match (&b.left, &b.right) {
+                    (
+                        Expression::Primary(Primary::Number(from)),
+                        Expression::Primary(Primary::Number(down_to))
+                    ) => {
+                        let from = match u16::try_from(from.value) {
+                            Ok(v) => v,
+                            Err(_) => {
+                                get_error!(from.coordinate => "Out of range integer", from.coordinate => error("{} is out of range for a port width", from.value)).eprint(&mut self.project.cache).unwrap();
+                                0
+                            }
+                        };
+                        let down_to = match u16::try_from(down_to.value) {
+                            Ok(v) => v,
+                            Err(_) => {
+                                get_error!(down_to.coordinate => "Out of range integer", down_to.coordinate => error("{} is out of range for a port width", down_to.value)).eprint(&mut self.project.cache).unwrap();
+                                0
+                            }
+                        };
+                        (from, down_to)
+                    }
+                    _ => unreachable!()
+                },
+                _ => unreachable!()
+            },
+            _ => unreachable!() // Unreachable as structural validation would've prevented this
+        }
     }
 
-    fn get_type_size(&mut self, node: &Box<Node>) -> u16 {
-        match &node.value {
-            NodeData::BaseType(b) => 1,
-            NodeData::VectorType { range, .. } => {
-                let (from, down_to) = self.get_range_bounds(range);
+    fn get_type_size(&mut self, node: &SynthType) -> u16 {
+        match node {
+            SynthType::Base(_) => 1,
+            SynthType::Vector(v) => {
+                let (from, down_to) = self.get_range_bounds(&v.bounds);
                 if down_to != 0 {
                     get_error!(
-                        range.coordinate => "Unsupported range";
-                        range.coordinate => error "Structural IHDL only supports ranges down to 0")
+                        v.coordinate => "Unsupported range",
+                        v.coordinate => error ("Structural IHDL only supports ranges down to
+                        0"))
                     .eprint(&mut self.project.cache)
                     .unwrap();
                 }
                 // Return from + 1 in case there is an error
                 from + 1
             }
-            _ => unreachable!()
+            SynthType::Array(_) => unreachable!()
         }
     }
 
     fn check_duplicate(&mut self, loc: &Coordinate, name: &Rc<str>) -> bool {
         if let Some(c) = self.definitions.get(name) {
             get_error!(
-                loc => "Duplicate definition";
-                loc => error format!("Duplicate definition: '{name}'"),
-                c => note format!("'{name}' was originally defined here")
+                loc => "Duplicate definition",
+                loc => error("Duplicate definition: '{name}'"),
+                c => note("'{name}' was originally defined here")
             )
             .eprint(&mut self.project.cache)
             .unwrap();
@@ -142,16 +215,25 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
         }
     }
 
-    fn handle_port(&mut self, loc: Coordinate, name: &Rc<str>, dir: &Box<Node>, ty: &Box<Node>) {
-        if self.check_duplicate(&loc, name) {
+    fn handle_port(&mut self, port_stmt: &PortStatement) {
+        let PortStatement {
+            coordinate,
+            value:
+                PortStatementData {
+                    direction,
+                    name:
+                        Ident {
+                            value: name,
+                            coordinate: name_loc
+                        },
+                    ty
+                }
+        } = port_stmt;
+        if self.check_duplicate(name_loc, name) {
             return;
         }
 
-        self.definitions.insert(name.clone(), loc.clone());
-
-        let NodeData::PortDirection(dir) = &dir.value else {
-            unreachable!()
-        };
+        self.definitions.insert(name.clone(), coordinate.clone());
 
         let size = self.get_type_size(ty);
         // Now let's create size local nets
@@ -166,87 +248,36 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
         self.named_signals.insert(name.clone(), nets);
         self.ports.push(StructuralPort {
             name: Rc::clone(name),
-            definition_location: loc,
-            direction: *dir,
+            definition_location: coordinate.clone(),
+            direction: direction.value,
             size
         })
     }
 
-    fn handle_signal(&mut self, loc: Coordinate, name: &Rc<str>, ty: &Box<Node>) {
-        if self.check_duplicate(&loc, name) {
+    fn handle_signal(&mut self, ty: &SignalDeclaration) {
+        let SignalDeclaration {
+            coordinate,
+            value:
+                SignalDeclarationData {
+                    name:
+                        Ident {
+                            value: name,
+                            coordinate: name_loc
+                        },
+                    ty
+                }
+        } = ty;
+        if self.check_duplicate(name_loc, name) {
             return;
         }
-        self.definitions.insert(name.clone(), loc.clone());
+        self.definitions.insert(name.clone(), coordinate.clone());
         let size = self.get_type_size(ty);
         let mut nets = vec![];
-        for i in 0..size {
+        for _ in 0..size {
             nets.push(LocalNetId(self.local_nets.len()));
             self.local_nets.push(vec![]);
         }
         self.named_signals.insert(name.clone(), nets);
-    }
-
-    // TODO: Move out this net merging logic somewhere
-    fn merge_all_nets(
-        &mut self,
-        a: Vec<Option<LocalNetId>>,
-        b: Vec<Option<LocalNetId>>
-    ) -> Vec<Option<LocalNetId>> {
-        assert_eq!(a.len(), b.len());
-        // Atomic vector merge
-
-        let num_nets = self.local_nets.len();
-        let mut parent: Vec<usize> = (0..num_nets).collect();
-        fn find(parent: &mut [usize], mut x: usize) -> usize {
-            while parent[x] != x {
-                parent[x] = parent[parent[x]];
-                x = parent[x];
-            }
-            x
-        }
-        // First we which ones should map to eachother, with smaller winning
-        for (&na, &nb) in a.iter().zip(b.iter()) {
-            if let (Some(x), Some(y)) = (na, nb) {
-                let rx = find(&mut parent, x.0);
-                let ry = find(&mut parent, y.0);
-                if rx != ry {
-                    let (low, high) = (rx.min(ry), rx.max(ry));
-                    parent[high] = low;
-                }
-            }
-        }
-
-        // Then we merge all the nets together with the mapping as found before
-        let mut old_nets = std::mem::take(&mut self.local_nets);
-        for i in 0..num_nets {
-            let root = find(&mut parent, i);
-            if root != i {
-                let mut moved = std::mem::take(&mut old_nets[i]);
-                old_nets[root].append(&mut moved);
-            }
-        }
-
-        // Then we do our ID remap all at once
-        let mut remap = vec![LocalNetId(0); num_nets];
-        for (i, net) in old_nets.into_iter().enumerate() {
-            if parent[i] == i {
-                let new_id = LocalNetId(self.local_nets.len());
-                self.local_nets.push(net);
-                remap[i] = new_id;
-            }
-        }
-        for i in 0..num_nets {
-            remap[i] = remap[parent[i]];
-        }
-        for v in self.named_signals.values_mut() {
-            for id in v.iter_mut() {
-                *id = remap[id.0];
-            }
-        }
-        a.into_iter()
-            .zip(b)
-            .map(|(na, nb)| na.or(nb).map(|id| remap[id.0]))
-            .collect()
     }
 
     // How do we want to handle expressions with an explicit `*`, especially where they can make
@@ -254,27 +285,88 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
     // I think we can just disallow concat'ing with `*` except if we have an explicit target size
     // That would make sense for the concatenation - and only at the top level then
 
-    fn handle_expression(
+    fn alias(
         &mut self,
-        expr: &Box<Node>,
+        loc: &Coordinate,
+        left: &Expression,
+        right: &Expression,
         target_size: Option<u16>
     ) -> Option<Vec<Option<LocalNetId>>> {
-        let loc = expr.coordinate.clone();
-        match &expr.value {
-            NodeData::Error => None,
-            NodeData::ModuleDeclaration { .. } => {
-                unreachable!()
+        let lhs_handled = self.handle_expression(left, None);
+        let rhs_handled = self.handle_expression(
+            right,
+            match &lhs_handled {
+                Some(v) => Some(v.len() as u16),
+                None => None
             }
-            NodeData::ImportStatement { .. } => {
-                unreachable!()
+        );
+
+        match (lhs_handled, rhs_handled) {
+            (Some(a), Some(b)) => {
+                if a.len() != b.len() {
+                    get_error!(
+                        loc => "Cannot alias signals of different lengths",
+                        left.location().unwrap() => error("Signal has length {}", a.len()),
+                        right.location().unwrap() => error("Signal has length {}", b.len())
+                    )
+                    .eprint(&mut self.project.cache)
+                    .unwrap();
+                    // Since this is undefined, returning the first one is valid
+                    Some(a)
+                } else {
+                    // Atomic merge time!
+                    // Some(self.merge_all_nets(a, b))
+                    Some(merge_nets(
+                        &mut self.local_nets,
+                        a.as_slice(),
+                        b.as_slice(),
+                        |to, from| {
+                            to.append(from);
+                        },
+                        |remap| {
+                            for v in self.named_signals.values_mut() {
+                                for id in v.iter_mut() {
+                                    *id = remap[id.0];
+                                }
+                            }
+                        }
+                    ))
+                }
             }
-            NodeData::SignalName(n) => {
-                if let Some(nets) = self.named_signals.get(n) {
+            (Some(a), None) => Some(a),
+            (None, Some(b)) => Some(b),
+            (None, None) => match target_size {
+                Some(ts) => Some(vec![None; ts as usize]),
+                None => {
+                    get_error!(
+                        loc => "Cannot alias 2 no connects without known target length",
+                        left.location().unwrap() => error("No connect"),
+                        right.location().unwrap() => error("No connect")
+                    )
+                    .eprint(&mut self.project.cache)
+                    .unwrap();
+                    None
+                }
+            }
+        }
+    }
+
+    fn handle_expression(
+        &mut self,
+        expr: &Expression,
+        target_size: Option<u16>
+    ) -> Option<Vec<Option<LocalNetId>>> {
+        // let loc = expr.coordinate.clone();
+        let loc = expr.location().unwrap();
+
+        match expr {
+            Expression::Primary(Primary::Identifier(i)) => {
+                if let Some(nets) = self.named_signals.get(i.as_ref()) {
                     Some(nets.iter().map(|x| Some(LocalNetId(x.0))).collect())
                 } else {
                     get_error!(
-                        loc => "Unknown signal";
-                        loc => error format!("Unknown signal '{n}'")
+                        loc => "Unknown signal",
+                        loc => error("Unknown signal '{i}'")
                     )
                     .eprint(&mut self.project.cache)
                     .unwrap();
@@ -284,188 +376,7 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                     }
                 }
             }
-            NodeData::BaseType(_) => {
-                unreachable!()
-            }
-            NodeData::PortDirection(_) => {
-                unreachable!()
-            }
-            NodeData::VectorType { .. } => {
-                unreachable!()
-            }
-            NodeData::Range { .. } => {
-                unreachable!()
-            }
-            NodeData::Port { .. } => {
-                unreachable!()
-            }
-            NodeData::Signal { .. } => {
-                unreachable!()
-            }
-            NodeData::InferredSignal { .. } => {
-                unreachable!()
-            }
-            NodeData::SignalVector { base, range } => {
-                let (mut from, mut down_to) = self.get_range_bounds(range);
-                if down_to > from {
-                    get_error!(
-                        loc => "Reversed indexing";
-                        loc => error format!("{down_to} > {from} which is in reverse order")
-                    )
-                    .eprint(&mut self.project.cache)
-                    .unwrap();
-                    // Let's swap the order here after reporting the error
-                    (down_to, from) = (from, down_to)
-                }
-                let base_signal = self.handle_expression(base, Some(from + 1));
-                match base_signal {
-                    Some(b) => {
-                        if from >= b.len() as u16 {
-                            get_error!(
-                                loc => "Vector index out of range";
-                                range.coordinate => error format!("Vector index {from} out of range"),
-                                base.coordinate => note format!("This has range [{}:0]", b.len() - 1)
-                            )
-                            .eprint(&mut self.project.cache)
-                            .unwrap();
-                        }
-                        if down_to >= b.len() as u16 {
-                            get_error!(
-                                loc => "Vector index out of range";
-                                range.coordinate => error format!("Vector index {down_to} out of range"),
-                                base.coordinate => note format!("This has range [{}:0]", b.len() - 1)
-                            )
-                            .eprint(&mut self.project.cache)
-                            .unwrap();
-                        }
-                        // In this case let's just pretend to extend the vector so that this is the
-                        // only error
-                        let in_range_downto = down_to.min((b.len() - 1) as u16);
-                        let in_range_from = from.min((b.len() - 1) as u16);
-                        let mut subvec =
-                            b[in_range_downto as usize..=in_range_from as usize].to_vec();
-                        while subvec.len() < ((from - down_to) + 1) as usize {
-                            subvec.push(None);
-                        }
-                        Some(subvec)
-                    }
-                    None => {
-                        // Unreachable as we pass in a target size for the vector so we should
-                        // Just be getting a range always
-                        unreachable!()
-                    }
-                }
-            }
-            NodeData::Concatenation(lhs, rhs) => {
-                // We can't
-                let lhs_handled = self.handle_expression(lhs, None);
-                let rhs_handled = self.handle_expression(rhs, None);
-
-                match (lhs_handled, rhs_handled) {
-                    (Some(a), Some(mut b)) => {
-                        b.extend(a);
-                        Some(b)
-                    }
-                    (Some(mut a), None) => match target_size {
-                        Some(ts) => {
-                            while a.len() < ts as usize {
-                                // We insert at the beginning because A is in the upper bits here
-                                a.insert(0, None)
-                            }
-                            Some(a)
-                        }
-                        None => {
-                            get_error!(
-                                loc => "Cannot concatenate with no connect without known target size";
-                                rhs.coordinate => error "No connect",
-                                lhs.coordinate => note "Known signal"
-                            )
-                            .eprint(&mut self.project.cache)
-                            .unwrap();
-                            None
-                        }
-                    },
-                    (None, Some(mut b)) => match target_size {
-                        Some(ts) => {
-                            while b.len() < ts as usize {
-                                // We insert at the beginning here
-                                b.push(None)
-                            }
-                            Some(b)
-                        }
-                        None => {
-                            get_error!(
-                                loc => "Cannot concatenate with no connect without known target size";
-                                lhs.coordinate => error "No connect",
-                                rhs.coordinate => note "Known signal"
-                            )
-                            .eprint(&mut self.project.cache)
-                            .unwrap();
-                            None
-                        }
-                    },
-                    (None, None) => match target_size {
-                        Some(s) => Some(vec![None; s as usize]),
-                        None => None
-                    }
-                }
-            }
-            NodeData::Aliasing(lhs, rhs) => {
-                let lhs_handled = self.handle_expression(lhs, None);
-                let rhs_handled = self.handle_expression(
-                    rhs,
-                    match &lhs_handled {
-                        Some(v) => Some(v.len() as u16),
-                        None => None
-                    }
-                );
-                match (lhs_handled, rhs_handled) {
-                    (Some(a), Some(b)) => {
-                        if a.len() != b.len() {
-                            get_error!(
-                                loc => "Cannot alias signals of different lengths";
-                                lhs.coordinate => error format!("Signal has length {}", a.len()),
-                                rhs.coordinate => error format!("Signal has length {}", b.len())
-                            )
-                            .eprint(&mut self.project.cache)
-                            .unwrap();
-                            // Since this is undefined, returning the first one is valid
-                            Some(a)
-                        } else {
-                            // Atomic merge time!
-                            Some(self.merge_all_nets(a, b))
-                        }
-                    }
-                    (Some(a), None) => Some(a),
-                    (None, Some(b)) => Some(b),
-                    (None, None) => match target_size {
-                        Some(ts) => Some(vec![None; ts as usize]),
-                        None => {
-                            get_error!(
-                                loc => "Cannot alias 2 no connects without known target length";
-                                rhs.coordinate => error "No connect",
-                                lhs.coordinate => error "No connect"
-                            )
-                            .eprint(&mut self.project.cache)
-                            .unwrap();
-                            None
-                        }
-                    }
-                }
-            }
-            NodeData::Routing(_, _) => {
-                unreachable!()
-            }
-            NodeData::Instantiation { .. } => {
-                unreachable!()
-            }
-            NodeData::Generic { .. } => {
-                unreachable!()
-            }
-            NodeData::Connection { .. } => {
-                unreachable!()
-            }
-            NodeData::BitString(bs) => Some({
+            Expression::Primary(Primary::String(bs)) => Some({
                 let mut vec = Vec::new();
                 for i in 0..bs.bits.len() {
                     if bs.bits[i] && !bs.dont_care[i] {
@@ -476,33 +387,153 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                 }
                 vec
             }),
-            NodeData::NoConnection => match target_size {
+            Expression::Primary(Primary::NoConnect(_)) => match target_size {
                 Some(s) => Some(vec![None; s as usize]),
                 None => None
-            }
+            },
+            Expression::Binary(binop) => match binop.op {
+                BinaryOperation::Index => {
+                    let range = &binop.right;
+                    let (mut from, mut down_to) = self.get_range_bounds(range);
+                    if down_to > from {
+                        get_error!(
+                                loc => "Reversed indexing",
+                                range.location().unwrap() => error("{down_to} > {from} which is in reverse order")
+                            )
+                            .eprint(&mut self.project.cache)
+                            .unwrap();
+                        // Let's swap the order here after reporting the error
+                        (down_to, from) = (from, down_to)
+                    };
+                    let base_signal = self.handle_expression(&binop.left, Some(from + 1));
+                    match base_signal {
+                        Some(b) => {
+                            if from >= b.len() as u16 {
+                                get_error!(
+                                    loc => "Vector index out of range",
+                                    range.location().unwrap() => error("Vector index {from} out of range"),
+                                    binop.left.location().unwrap() => note("This has range [{}:0]", b.len() - 1)
+                                )
+                                    .eprint(&mut self.project.cache)
+                                    .unwrap();
+                            }
+                            if down_to >= b.len() as u16 {
+                                get_error!(
+                                loc => "Vector index out of range",
+                                    range.location().unwrap() => error("Vector index {down_to} out of range"),
+                                    binop.left.location().unwrap() => note("This has range [{}:0]", b.len() - 1)
+                            )
+                                    .eprint(&mut self.project.cache)
+                                    .unwrap();
+                            }
+                            // In this case let's just pretend to extend the vector so that this is
+                            // the only error
+                            let in_range_downto = down_to.min((b.len() - 1) as u16);
+                            let in_range_from = from.min((b.len() - 1) as u16);
+                            let mut subvec =
+                                b[in_range_downto as usize..=in_range_from as usize].to_vec();
+                            while subvec.len() < ((from - down_to) + 1) as usize {
+                                subvec.push(None);
+                            }
+                            Some(subvec)
+                        }
+                        None => {
+                            // Unreachable as we pass in a target size for the vector so we should
+                            // Just be getting a range always
+                            unreachable!()
+                        }
+                    }
+                }
+                BinaryOperation::Concatenate => {
+                    let lhs_handled = self.handle_expression(&binop.left, None);
+                    let rhs_handled = self.handle_expression(&binop.right, None);
+
+                    match (lhs_handled, rhs_handled) {
+                        (Some(a), Some(mut b)) => {
+                            b.extend(a);
+                            Some(b)
+                        }
+                        (Some(mut a), None) => match target_size {
+                            Some(ts) => {
+                                while a.len() < ts as usize {
+                                    // We insert at the beginning because A is in the upper bits
+                                    // here
+                                    a.insert(0, None)
+                                }
+                                Some(a)
+                            }
+                            None => {
+                                get_error!(
+                                loc => "Cannot concatenate with no connect without known target size",
+                                binop.right.location().unwrap() => error("No connect"),
+                                binop.left.location().unwrap() => note("Known signal")
+                            )
+                                    .eprint(&mut self.project.cache)
+                                    .unwrap();
+                                None
+                            }
+                        },
+                        (None, Some(mut b)) => match target_size {
+                            Some(ts) => {
+                                while b.len() < ts as usize {
+                                    // We insert at the beginning here
+                                    b.push(None)
+                                }
+                                Some(b)
+                            }
+                            None => {
+                                get_error!(
+                                loc => "Cannot concatenate with no connect without known target size",
+                                binop.left.location().unwrap() => error("No connect"),
+                                binop.right.location().unwrap() => note("Known signal")
+                            )
+                                    .eprint(&mut self.project.cache)
+                                    .unwrap();
+                                None
+                            }
+                        },
+                        (None, None) => match target_size {
+                            Some(s) => Some(vec![None; s as usize]),
+                            None => None
+                        }
+                    }
+                }
+                BinaryOperation::Alias => {
+                    self.alias(&binop.coordinate, &binop.left, &binop.right, target_size)
+                }
+                _ => unreachable!()
+            },
+            _ => unreachable!()
         }
     }
 
-    fn handle_inferred_signal(&mut self, loc: Coordinate, name: &Rc<str>, from: &Box<Node>) {
-        if self.check_duplicate(&loc, name) {
+    fn handle_inferred_signal(&mut self, inferred: &SignalInitialization) {
+        let SignalInitialization {
+            coordinate,
+            value:
+                SignalInitializationData {
+                    name:
+                        Ident {
+                            value: name,
+                            coordinate: name_loc
+                        },
+                    init
+                }
+        } = inferred;
+        if self.check_duplicate(name_loc, name) {
             return;
         }
-        let from_signals = self.handle_expression(from, None);
+        let from_signals = self.handle_expression(init, None);
         let Some(to_store) = from_signals else {
-            Report::build(ReportKind::Error, loc.clone())
-                .with_config(Config::new().with_index_type(IndexType::Byte))
-                .with_message("Cannot infer signal type")
-                .with_label(
-                    Label::new(from.coordinate.clone())
-                        .with_message("This signal is either n/c or missing")
-                        .with_color(Color::Red)
-                )
-                .finish()
-                .eprint(&mut self.project.cache)
-                .unwrap();
+            get_error!(
+                coordinate => "Cannot infer signal type",
+                init.location().unwrap() => error("This signal does not have a set size")
+            )
+            .eprint(&mut self.project.cache)
+            .unwrap();
             return;
         };
-        self.definitions.insert(name.clone(), loc);
+        self.definitions.insert(name.clone(), coordinate.clone());
         // self.named_signals.insert(name.clone(), to_store);
         // Now we have to assign a net id to each one that wasn't stored, as it may indeed become
         // connected somewhere
@@ -519,80 +550,161 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
         self.named_signals.insert(name.clone(), result);
     }
 
-    fn handle_routing(&mut self, loc: Coordinate, lhs: &Box<Node>, rhs: &Box<Node>) {
-        // This is literally just the "||" alias case pulled out
-        let lhs_handled = self.handle_expression(lhs, None);
-        let rhs_handled = self.handle_expression(
-            rhs,
-            match &lhs_handled {
-                Some(v) => Some(v.len() as u16),
-                None => None
-            }
-        );
-        match (lhs_handled, rhs_handled) {
-            (Some(a), Some(b)) => {
-                if a.len() != b.len() {
-                    get_error!(
-                        loc => "Cannot alias signals of different lengths";
-                        lhs.coordinate => error format!("Signal has length {}", a.len()),
-                        rhs.coordinate => error format!("Signal has length {}", b.len())
-                    )
-                    .eprint(&mut self.project.cache)
-                    .unwrap();
-                    // Since this is undefined, returning the first one is valid
-                } else {
-                    // Atomic merge time!
-                    _ = self.merge_all_nets(a, b)
-                }
-            }
-            (Some(a), None) => {}
-            (None, Some(b)) => {}
-            (None, None) => get_error!(
-                loc => "Cannot alias 2 no connects without known target length";
-                rhs.coordinate => error "No connect",
-                lhs.coordinate => error "No connect"
-            )
-            .eprint(&mut self.project.cache)
-            .unwrap()
-        }
+    fn handle_routing(&mut self, routing: &RoutingStatement) {
+        self.alias(&routing.coordinate, &routing.left, &routing.right, None);
     }
 
-    fn handle_generics(&mut self, generics: &Vec<Node>) -> HashMap<Rc<str>, (u16, Coordinate)> {
+    fn handle_generics(
+        &mut self,
+        generics: &Vec<GenericParameter>
+    ) -> HashMap<Rc<str>, (u16, Coordinate)> {
         let mut map: HashMap<Rc<str>, (u16, Coordinate)> = HashMap::new();
         for generic in generics {
-            let NodeData::Generic { name, value } = &generic.value else {
+            let GenericParameter {
+                coordinate,
+                value:
+                    GenericParameterData {
+                        name,
+                        value: Expression::Primary(Primary::Number(value))
+                    }
+            } = generic
+            else {
                 unreachable!()
             };
-            if let Some((_, old_loc)) = map.get(name) {
+
+            let value = match u16::try_from(value.value) {
+                Ok(v) => v,
+                Err(_) => {
+                    get_error!(
+                        value.coordinate => "Out of range generic parameter",
+                        value.coordinate => error("{} is out of range for a generic parameter!", value)
+                    ).eprint(&mut self.project.cache).unwrap();
+                    continue;
+                }
+            };
+
+            if let Some((_, old_loc)) = map.get(name.as_ref()) {
                 get_error!(
-                    generic.coordinate => "Duplicate generic";
-                    generic.coordinate => error format!("Duplicate generic parameter '{name}'"),
-                    old_loc => note format!("'{name}' was originally supplied here")
+                    coordinate => "Duplicate generic",
+                    coordinate => error("Duplicate generic parameter '{name}'"),
+                    old_loc => note("'{name}' was originally supplied here")
                 )
                 .eprint(&mut self.project.cache)
                 .unwrap();
                 continue;
             }
 
-            map.insert(name.clone(), (*value, generic.coordinate.clone()));
+            map.insert(name.value.clone(), (value, generic.coordinate.clone()));
         }
         map
     }
 
+    // This handles the core part of parsing a connection in this system
+    fn handle_connections(
+        &mut self,
+        connections: &Vec<Connection>,
+        get_size: impl Fn(&Rc<str>) -> Option<u16>,
+        allow_multi: impl Fn(&Rc<str>) -> bool,
+        on_no_port: impl Fn(&mut Self, &Rc<str>, (&Coordinate, &Coordinate, &Coordinate)),
+        on_disallowed_multi: impl Fn(&mut Self, &Rc<str>, (&Coordinate, &Coordinate, &Coordinate)),
+        on_mismatched_size: impl Fn(&mut Self, &Rc<str>, u16, (&Coordinate, &Coordinate, &Coordinate))
+    ) -> Vec<(Rc<str>, Vec<Option<LocalNetId>>, bool)> {
+        let mut result = Vec::with_capacity(connections.len());
+        let mut map: HashMap<Rc<str>, Coordinate> = HashMap::new();
+        for connection in connections.iter() {
+            let Connection {
+                coordinate,
+                value:
+                    ConnectionData {
+                        ty,
+                        name:
+                            Ident {
+                                value: name,
+                                coordinate: name_loc
+                            },
+                        connection
+                    }
+            } = connection;
+
+            let first = if let Some(old_loc) = map.insert(name.clone(), name_loc.clone()) {
+                if *ty != ConnectionType::MultiNet {
+                    get_error!(
+                        coordinate => "Duplicate connection",
+                        coordinate => error("Duplicate connection for '{name}'"),
+                        old_loc => note("'{name}' was originally connected here")
+                    )
+                    .eprint(&mut self.project.cache)
+                    .unwrap();
+                    continue;
+                } else {
+                    false
+                }
+            } else {
+                true
+            };
+
+            let locations = (coordinate, name_loc, connection.location().unwrap());
+
+            if *ty == ConnectionType::MultiNet && !allow_multi(name) {
+                on_disallowed_multi(self, name, locations);
+                continue;
+            }
+
+            let Some(size) = get_size(name) else {
+                on_no_port(self, name, locations);
+                continue;
+            };
+
+            let values = if let Some(values) = self.handle_expression(connection, Some(size)) {
+                values
+            } else {
+                vec![None; size as usize]
+            };
+
+            if values.len() != size as usize {
+                on_mismatched_size(self, name, values.len() as u16, locations);
+                continue;
+            }
+
+            result.push((Rc::clone(name), values, !first));
+        }
+        result
+    }
+
     fn handle_instantiation(
         &mut self,
-        loc: Coordinate,
-        name: &Rc<str>,
-        module: &Rc<str>,
-        generics: &Vec<Node>,
-        connections: &Vec<Node>
+        // loc: Coordinate,
+        // name: &Rc<str>,
+        // module: &Rc<str>,
+        // generics: &Vec<Node>,
+        // connections: &Vec<Node>
+        stmt: &EntityStatement
     ) {
+        let EntityStatement {
+            coordinate,
+            value:
+                EntityStatementData {
+                    name:
+                        Ident {
+                            value: name,
+                            coordinate: name_loc
+                        },
+                    template:
+                        Ident {
+                            value: module,
+                            coordinate: module_loc
+                        },
+                    generics,
+                    connections
+                }
+        } = stmt;
+
         // First we check if there already is an instantiation with this name
         if let Some((_, _, old_loc)) = self.instantiations.get(name) {
             get_error!(
-                loc => "Duplicate instantiation";
-                loc => error format!("Duplicate instantiation of '{name}'"),
-                old_loc => note format!("'{name}' was already instantiated here")
+                coordinate => "Duplicate instantiation",
+                name_loc => error("Duplicate instantiation of '{name}'"),
+                old_loc => note("'{name}' was already instantiated here")
             )
             .eprint(&mut self.project.cache)
             .unwrap();
@@ -601,8 +713,8 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
         // Then we check if the module is actually correct
         let Some(template) = self.imports.get(module) else {
             get_error!(
-                loc => "Unknown module";
-                loc => error format!("Unknown module: '{module}'")
+                coordinate => "Unknown module",
+                module_loc => error("Unknown module: '{module}'")
             )
             .eprint(&mut self.project.cache)
             .unwrap();
@@ -623,7 +735,7 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
         // Let's insert the instantiation with the proper information before moving forwards
         self.instantiations.insert(
             Rc::clone(name),
-            (Rc::clone(module), generics.clone(), loc.clone())
+            (Rc::clone(module), generics.clone(), coordinate.clone())
         );
 
         match template.as_ref() {
@@ -635,11 +747,11 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                     match error {
                         GenericResolutionError::MissingRequired(name) => {
                             get_error!(
-                                loc => "Missing required generic parameter";
-                                loc => error format!("Missing required parameter '{name}' for {bpath}")
+                                coordinate => "Missing required generic parameter",
+                                coordinate => error("Missing required parameter '{name}' for {bpath}")
                             )
-                            .eprint(&mut self.project.cache)
-                            .unwrap();
+                                .eprint(&mut self.project.cache)
+                                .unwrap();
                         }
                         GenericResolutionError::OutOfBounds {
                             which,
@@ -648,20 +760,20 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                         } => {
                             let which_loc = generic_locs.get(&Rc::from(which)).unwrap();
                             get_error!(
-                                loc => "Generic parameter out of bounds";
-                                which_loc => error format!("Generic parameter '{which}' out of bounds for '{bpath}', {lower_bound} <= '{which}' <= {upper_bound}")
+                                coordinate => "Generic parameter out of bounds",
+                                which_loc => error("Generic parameter '{which}' out of bounds for '{bpath}', {lower_bound} <= '{which}' <= {upper_bound}")
                             )
-                            .eprint(&mut self.project.cache)
-                            .unwrap();
+                                .eprint(&mut self.project.cache)
+                                .unwrap();
                         }
                         GenericResolutionError::Unknown(which) => {
                             let which_loc = generic_locs.get(&which).unwrap();
                             get_error!(
-                                loc => "Unknown generic parameter";
-                                which_loc => error format!("Generic parameter '{which}' is not recognized by '{bpath}'")
+                                coordinate => "Unknown generic parameter",
+                                which_loc => error("Generic parameter '{which}' is not recognized by '{bpath}'")
                             )
-                            .eprint(&mut self.project.cache)
-                            .unwrap();
+                                .eprint(&mut self.project.cache)
+                                .unwrap();
                         }
                     }
                 }
@@ -670,101 +782,60 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                     .iter()
                     .map(|spec| (Rc::from(spec.name), (spec.direction, spec.width)))
                     .collect::<HashMap<Rc<str>, _>>();
-                let mut already_connected: HashMap<Rc<str>, Coordinate> = HashMap::new();
-                for connection in connections.iter() {
-                    let NodeData::Connection {
-                        name: port_name,
-                        to,
-                        ty
-                    } = &connection.value
-                    else {
-                        unreachable!()
-                    };
-                    if *ty == ConnectionType::MultiNet && builtin.disable_multiout() {
-                        get_error!(
-                            connection.coordinate => "Unexpected multi-net connection!";
-                            connection.coordinate => error format!("'{bpath}' does not support multi-net connections")
-                        )
-                        .eprint(&mut self.project.cache)
-                        .unwrap();
-                        continue;
-                    }
 
-                    if let Some(old_loc) = already_connected.get(port_name)
-                        && *ty != ConnectionType::MultiNet
-                    {
+                for (port, signals, multi) in self.handle_connections(
+                    connections,
+                    |name| port_map.get(name).map(|(_, s)| *s),
+                    |name| {
+                        !builtin.disable_multiout()
+                            && port_map
+                            .get(name)
+                            .map(|(d, _)| *d == PortDir::Out)
+                            .unwrap_or(false)
+                    },
+                    |this, name, (full, n, vec)| {
                         get_error!(
-                            connection.coordinate => "Duplicate connection";
-                            connection.coordinate => error format!("Duplicate connection for '{port_name}'"),
-                            old_loc => note format!("'{port_name}' was connected here originally")
+                            full => "Unknown port",
+                            n => error("Port '{name}' does not exist for {bpath}")
                         )
-                        .eprint(&mut self.project.cache)
-                        .unwrap();
-                        continue;
-                    }
-                    // If this is a multinet connection but it is the first connection - just treat
-                    // it like it's a normal connection
-                    let first_connection = if let None = already_connected.get(port_name) {
-                        already_connected.insert(port_name.clone(), connection.coordinate.clone());
-                        true
-                    } else {
-                        false
-                    };
-
-                    let Some((dir, expected_size)) = port_map.get(port_name) else {
+                            .eprint(&mut this.project.cache)
+                            .unwrap()
+                    },
+                    |this, name, (full, n, vec)| {
                         get_error!(
-                            connection.coordinate => "Unknown port";
-                            connection.coordinate => error format!("Port '{port_name}' does not exist for '{bpath}'")
+                            full => "Unexpected multi-net connection",
+                            n => error("Port '{name}' is not a valid multi-net port on {bpath}")
                         )
-                        .eprint(&mut self.project.cache)
-                        .unwrap();
-                        continue;
-                    };
-
-                    if *ty == ConnectionType::MultiNet && *dir != PortDirection::Out {
+                            .eprint(&mut this.project.cache)
+                            .unwrap()
+                    },
+                    |this, name, sz, (full, n, vec)| {
                         get_error!(
-                            connection.coordinate => "Unexpected multi-net connection";
-                            connection.coordinate => error format!("'{port_name} is not an out port for '{bpath}' therefore it cannot be a multi-net connection")
+                            full => "Mismatched connection sizes",
+                            vec => error("This signal is of length {}", sz),
+                            n => note("'{name}' is of length {} for {bpath}", port_map.get(name).map(|(_, s)| *s).unwrap_or(0))
                         )
-                        .eprint(&mut self.project.cache)
-                        .unwrap();
-                        continue;
-                    }
-
-                    // Now let's actually get the signal vector we are being connected to
-                    let vec = self
-                        .handle_expression(to, Some(*expected_size))
-                        .unwrap_or(vec![None; *expected_size as usize]);
-
-                    // Assert the length
-                    if vec.len() != *expected_size as usize {
-                        get_error!(
-                            to.coordinate => "Mismatched connection sizes";
-                            to.coordinate => error format!("This signal is of length {}", vec.len()),
-                            connection.coordinate => note format!("'{port_name} expects a signal of length {expected_size} for '{bpath}'")
-                        )
-                        .eprint(&mut self.project.cache)
-                        .unwrap();
-                        continue;
-                    }
-                    // Finally for all the members that are connected add this instantiation to the
-                    // netlist
-                    for (pin, member) in vec.iter().enumerate() {
+                            .eprint(&mut this.project.cache)
+                            .unwrap()
+                    },
+                ) {
+                    for (pin, member) in signals.iter().enumerate() {
                         if let Some(id) = *member {
-                            // Handle multi-net connections here
-                            self.local_nets[id.0].push(if first_connection {
-                                LocalNetMember::Instance {
-                                    name: Rc::clone(name),
-                                    port: Rc::clone(port_name),
-                                    bit: pin as u16
+                            self.local_nets[id.0].push(
+                                if multi {
+                                    LocalNetMember::InstanceMulti {
+                                        name: Rc::clone(name),
+                                        port: Rc::clone(&port),
+                                        bit: pin as u16,
+                                    }
+                                } else {
+                                    LocalNetMember::Instance {
+                                        name: Rc::clone(name),
+                                        port: Rc::clone(&port),
+                                        bit: pin as u16,
+                                    }
                                 }
-                            } else {
-                                LocalNetMember::InstanceMulti {
-                                    name: Rc::clone(name),
-                                    port: Rc::clone(port_name),
-                                    bit: pin as u16
-                                }
-                            })
+                            )
                         }
                     }
                 }
@@ -774,11 +845,11 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                 // We now have to first dump an error list about using generics here
                 for (name, (_, location)) in combined_generics {
                     get_error!(
-                        location => "Use of generic on structural module";
-                        location => error format!("Cannot use generic '{name}' on structural module '{module}' as SIHDL does not support user-defined generics")
+                        location => "Use of generic on structural module",
+                        location => error("Cannot use generic '{name}' on structural module '{module}' as SIHDL does not support user-defined generics")
                     )
-                    .eprint(&mut self.project.cache)
-                    .unwrap();
+                        .eprint(&mut self.project.cache)
+                        .unwrap();
                 }
                 // And now we go crazy
                 let ports = structural
@@ -786,71 +857,43 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                     .iter()
                     .map(|x| (Rc::clone(&x.name), (x.size, x.definition_location.clone())))
                     .collect::<HashMap<Rc<str>, _>>();
-                let mut already_connected: HashMap<Rc<str>, Coordinate> = HashMap::new();
-                for connection in connections.iter() {
-                    let NodeData::Connection {
-                        name: port_name,
-                        to,
-                        ty
-                    } = &connection.value
-                    else {
-                        unreachable!()
-                    };
-                    if *ty == ConnectionType::MultiNet {
+                for (port, signals, _) in self.handle_connections(
+                    connections,
+                    |name| ports.get(name).map(|(size, _)| *size),
+                    |name| false,
+                    |this, name, (full, n, vec)| {
                         get_error!(
-                            connection.coordinate => "Unexpected multi-net connection!";
-                            connection.coordinate => error "Structural modules do not support multi-net connections"
+                            full => "Unknown port",
+                            n => error("Port '{name}' does not exist for {module}")
                         )
-                        .eprint(&mut self.project.cache)
-                        .unwrap();
-                        continue;
+                        .eprint(&mut this.project.cache)
+                        .unwrap()
+                    },
+                    |this, name, (full, n, vec)| {
+                        get_error!(
+                            full => "Unexpected multi-net connection",
+                            n => error("User-defined modules do not support multi-net connections")
+                        )
+                        .eprint(&mut this.project.cache)
+                        .unwrap()
+                    },
+                    |this, name, sz, (full, n, vec)| {
+                        let (sz2, loc) = ports.get(name).unwrap();
+                        get_error!(
+                            full => "Mismatched connection sizes",
+                            vec => error("This signal is of length {sz}"),
+                            n => note("Going into port '{name}'"),
+                            loc => note("Port '{name}' is defined here with size {sz2}")
+                        )
+                        .eprint(&mut this.project.cache)
+                        .unwrap()
                     }
-
-                    if let Some(old_loc) = already_connected.get(port_name) {
-                        // Throw an error here
-                        get_error!(
-                            connection.coordinate => "Duplicate connection";
-                            connection.coordinate => error format!("Duplicate connection for '{port_name}'"),
-                            old_loc => note format!("'{port_name}' was connected here originally")
-                        )
-                        .eprint(&mut self.project.cache)
-                        .unwrap();
-                    }
-                    already_connected.insert(port_name.clone(), connection.coordinate.clone());
-
-                    let Some((expected_size, definition_location)) = ports.get(port_name) else {
-                        get_error!(
-                            connection.coordinate => "Unknown port";
-                            connection.coordinate => error format!("Port '{port_name}' does not exist for '{module}'")
-                        )
-                        .eprint(&mut self.project.cache)
-                        .unwrap();
-                        continue;
-                    };
-
-                    let vec = self
-                        .handle_expression(to, Some(*expected_size))
-                        .unwrap_or(vec![None; *expected_size as usize]);
-
-                    // Assert the length, giving a nice error message too
-                    if vec.len() != *expected_size as usize {
-                        get_error!(
-                            to.coordinate => "Mismatched connection sizes";
-                            to.coordinate => error format!("This signal is of length {}", vec.len()),
-                            connection.coordinate => note format!("Going into port '{port_name}' of '{module}"),
-                            definition_location => note format!("'{port_name}' is defined here with a signal length of {expected_size}")
-                        )
-                        .eprint(&mut self.project.cache)
-                        .unwrap();
-                        continue;
-                    }
-                    // Finally for all the members that are connected add this instantiation to the
-                    // netlist
-                    for (pin, member) in vec.iter().enumerate() {
+                ) {
+                    for (pin, member) in signals.iter().enumerate() {
                         if let Some(id) = *member {
                             self.local_nets[id.0].push(LocalNetMember::Instance {
                                 name: Rc::clone(name),
-                                port: Rc::clone(port_name),
+                                port: Rc::clone(&port),
                                 bit: pin as u16
                             })
                         }
@@ -862,80 +905,29 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
 
     fn build(mut self) -> (Rc<Module<C>>, Vec<CircularDependency>) {
         let tree = Rc::clone(&self.tree);
-        let NodeData::ModuleDeclaration {
-            path: _,
-            statements: stmts
-        } = &tree.value
-        else {
-            unreachable!()
-        };
-
-        for stmt in stmts.iter() {
-            let c = stmt.coordinate.clone();
-            match &stmt.value {
-                NodeData::Error => { /* Do nothing in this case */ }
-                NodeData::ModuleDeclaration { .. } => {
-                    unreachable!()
+        for stmt in tree.statements.iter() {
+            match stmt {
+                StructuralModuleStatement::Error => continue,
+                StructuralModuleStatement::ImportStatement(import_stmt) => {
+                    self.handle_import(import_stmt)
                 }
-                NodeData::ImportStatement { path, ident } => self.handle_import(c, path, ident),
-                NodeData::SignalName(_) => {
-                    unreachable!()
+                StructuralModuleStatement::PortStatement(port_stmt) => self.handle_port(port_stmt),
+                StructuralModuleStatement::SignalDeclaration(signal_stmt) => {
+                    self.handle_signal(signal_stmt)
                 }
-                NodeData::BaseType(_) => {
-                    unreachable!()
+                StructuralModuleStatement::SignalInitialization(infer_stmt) => {
+                    self.handle_inferred_signal(infer_stmt)
                 }
-                NodeData::PortDirection(_) => {
-                    unreachable!()
+                StructuralModuleStatement::RoutingStatement(routing_stmt) => {
+                    self.handle_routing(routing_stmt)
                 }
-                NodeData::VectorType { .. } => {
-                    unreachable!()
+                StructuralModuleStatement::EntityStatement(entity_stmt) => {
+                    self.handle_instantiation(entity_stmt)
                 }
-                NodeData::Range { .. } => {
-                    unreachable!()
-                }
-                NodeData::Port {
-                    direction,
-                    ty,
-                    name
-                } => {
-                    self.handle_port(c, name, direction, ty);
-                }
-                NodeData::Signal { ty, name } => {
-                    self.handle_signal(c, name, ty);
-                }
-                NodeData::InferredSignal { name, from } => {
-                    self.handle_inferred_signal(c, name, from);
-                }
-                NodeData::SignalVector { .. } => {
-                    unreachable!()
-                }
-                NodeData::Concatenation(_, _) => {
-                    unreachable!()
-                }
-                NodeData::Aliasing(_, _) => {
-                    unreachable!()
-                }
-                NodeData::Routing(lhs, rhs) => self.handle_routing(c, lhs, rhs),
-                NodeData::Instantiation {
-                    name,
-                    template,
-                    generics,
-                    connections
-                } => self.handle_instantiation(c, name, template, generics, connections),
-                NodeData::Generic { .. } => {
-                    unreachable!()
-                }
-                NodeData::Connection { .. } => {
-                    unreachable!()
-                }
-                NodeData::BitString(_) => {
-                    unreachable!()
-                }
-                NodeData::NoConnection => {
-                    unreachable!()
-                }
+                StructuralModuleStatement::Noop => continue
             }
         }
+
         // Now we destructure and create what is needed
         let LocalLoweringContext {
             imports,
@@ -969,7 +961,7 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
     // This is the one that lowers
     pub fn lower(
         project: &'a mut Project<C>,
-        tree: Rc<Node>,
+        tree: Rc<StructuralModuleDeclaration>,
         name: Rc<str>
     ) -> (Rc<Module<C>>, Vec<CircularDependency>) {
         Self::new(project, tree, name).build()

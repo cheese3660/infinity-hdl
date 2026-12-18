@@ -10,15 +10,23 @@ use ariadne::{
     Source,
     Span,
 };
+use smallbitvec::SmallBitVec;
 use std::{
     collections::HashMap,
     fmt,
     fmt::{Debug, Display, Formatter},
     fs,
     io,
-    ops::Range,
+    ops::{Deref, Range},
     rc::Rc
 };
+
+pub mod ast;
+pub mod lexer;
+pub mod parser;
+pub mod pretty;
+pub mod ptree;
+pub mod structural;
 
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub struct Coordinate {
@@ -75,6 +83,13 @@ impl chumsky::span::Span for Coordinate {
 }
 
 impl Coordinate {
+    pub fn union(&self, other: &Coordinate) -> Coordinate {
+        Coordinate {
+            filename: self.filename.clone(),
+            start: self.start.min(other.start),
+            length: self.end().max(other.end()) - self.start.min(other.start)
+        }
+    }
     pub fn create_error(
         &self,
         message: impl Into<String>,
@@ -111,28 +126,42 @@ impl Coordinate {
 // Now let's do a very simple macro
 #[macro_export]
 macro_rules! get_error {
-    ($c:expr => $message:expr) => {
-        $crate::get_error!($c => $message;)
-    };
-    ($c:expr => $message:expr; $($c2:expr => $kind:ident $msg:expr),* $(,)?) => {
-        {
-            let mut idx = 0i32;
-            $crate::Coordinate::create_error(&($c), $message, [$(
-                {
-                    let current = idx;
-                    idx += 1;
-                    $crate::get_error!(@item idx, &($c2), $kind, $msg)
-                }
-            ),*])
-        }
+    (
+        $c:expr => $message:literal
+        $(, $($c2:expr => $kind:ident($($args2:tt)+)),+ $(,)?)?
+    ) => {
+        $crate::get_error!(
+            $c => ($message)
+            $(, $($c2 => $kind($($args2)+)),+)?
+        )
     };
 
-    (@item $idx:expr, $c:expr, error, $msg:expr) => {
-        $crate::Coordinate::error_addendum($c, $msg, $idx)
+    (
+        $c:expr => ($($args:tt)+)
+        $(, $($c2:expr => $kind:ident($($args2:tt)+)),+ $(,)?)?
+    ) => {{
+        let mut idx = 0i32;
+        $crate::Coordinate::create_error(
+            &($c),
+            ::std::format!($($args)+),
+            [$(
+                $(
+                    {
+                        let current = idx;
+                        idx += 1;
+                        $crate::get_error!(@item current, &($c2), $kind, $($args2)+)
+                    }
+                ),+
+            )?],
+        )
+    }};
+
+    (@item $idx:expr, $c:expr, error, $($args:tt)+) => {
+        $crate::Coordinate::error_addendum($c, ::std::format!($($args)+), $idx)
     };
 
-    (@item $idx:expr, $c:expr, note, $msg:expr) => {
-        $crate::Coordinate::note_addendum($c, $msg, $idx)
+    (@item $idx:expr, $c:expr, note, $($args:tt)+) => {
+        $crate::Coordinate::note_addendum($c, ::std::format!($($args)+), $idx)
     };
 }
 
@@ -141,12 +170,34 @@ pub struct Located<T> {
     pub value: T
 }
 
+impl<T> Located<T> {
+    pub fn new(coordinate: Coordinate, value: T) -> Self {
+        Self { coordinate, value }
+    }
+}
+
+pub trait Locatable {
+    fn location(&self) -> Option<&Coordinate>;
+}
+
+impl<T> Locatable for Located<T> {
+    fn location(&self) -> Option<&Coordinate> {
+        Some(&self.coordinate)
+    }
+}
+
 impl<T: Debug> Debug for Located<T> {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         f.debug_struct("Located")
             .field("coordinate", &self.coordinate)
             .field("value", &self.value)
             .finish()
+    }
+}
+
+impl<T: Display> Display for Located<T> {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        Display::fmt(&self.value, f)
     }
 }
 
@@ -162,6 +213,13 @@ impl<T: Clone> Clone for Located<T> {
 impl<T: PartialEq> PartialEq for Located<T> {
     fn eq(&self, other: &Self) -> bool {
         self.value == other.value
+    }
+}
+
+impl<T> Deref for Located<T> {
+    type Target = T;
+    fn deref(&self) -> &Self::Target {
+        &self.value
     }
 }
 
@@ -192,5 +250,85 @@ impl Cache<Rc<str>> for HybridCache {
 
     fn display<'a>(&self, id: &'a Rc<str>) -> Option<impl Display + 'a> {
         Some(id)
+    }
+}
+
+pub struct BitString {
+    pub bits: SmallBitVec,
+    pub dont_care: SmallBitVec
+}
+
+impl BitString {
+    pub fn from_binary(bin: &str) -> BitString {
+        let mut bits = SmallBitVec::new();
+        let mut dont_care = SmallBitVec::new();
+        for ch in bin.chars().filter(|x| *x != '_').rev() {
+            bits.push(ch == '1');
+            dont_care.push(ch == 'x');
+        }
+        BitString { bits, dont_care }
+    }
+
+    pub fn from_octal(oct: &str) -> BitString {
+        let mut bits = SmallBitVec::new();
+        let mut dont_care = SmallBitVec::new();
+        for ch in oct.chars().filter(|x| *x != '_').rev() {
+            if ch == 'x' {
+                bits.push(false);
+                bits.push(false);
+                bits.push(false);
+                dont_care.push(true);
+                dont_care.push(true);
+                dont_care.push(true);
+            } else {
+                let mut num = ch.to_digit(8).unwrap();
+                for i in 0..3 {
+                    dont_care.push(false);
+                    bits.push(num & 1 == 1);
+                    num >>= 1;
+                }
+            }
+        }
+        BitString { bits, dont_care }
+    }
+
+    pub fn from_hex(oct: &str) -> BitString {
+        let mut bits = SmallBitVec::new();
+        let mut dont_care = SmallBitVec::new();
+        for ch in oct.chars().filter(|x| *x != '_').rev() {
+            if ch == 'x' {
+                bits.push(false);
+                bits.push(false);
+                bits.push(false);
+                bits.push(false);
+                dont_care.push(true);
+                dont_care.push(true);
+                dont_care.push(true);
+                dont_care.push(true);
+            } else {
+                let mut num = ch.to_digit(16).unwrap();
+                for i in 0..4 {
+                    dont_care.push(false);
+                    bits.push(num & 1 == 1);
+                    num >>= 1;
+                }
+            }
+        }
+        BitString { bits, dont_care }
+    }
+}
+
+impl Display for BitString {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        write!(f, "b'")?;
+        for i in (0..self.bits.len()).rev() {
+            if self.dont_care[i] {
+                write!(f, "x")?;
+            } else {
+                write!(f, "{}", if self.bits[i] { 1 } else { 0 })?;
+            }
+        }
+        write!(f, "'")?;
+        Ok(())
     }
 }

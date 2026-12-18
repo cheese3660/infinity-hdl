@@ -1,5 +1,4 @@
 ﻿use crate::{
-    ast::PortDirection,
     builtin::{BuiltinSet, GenericResolutionError, IhdlBuiltin, PortSpec},
     project_config::ProjectConfig,
     world_builder::{BaseWorld, WorldPlacement},
@@ -25,27 +24,28 @@ use blotter_lib::{
     fixed::{Fixed, FixedVec3},
 };
 use cgmath::Quaternion;
+use ihdl_common::ast::PortDir;
 use smallvec::{SmallVec, smallvec};
 use std::{collections::HashMap, rc::Rc};
 
 const SINGLE_IN: PortSpec = PortSpec {
     name: "In",
-    direction: PortDirection::In,
+    direction: PortDir::In,
     width: 1
 };
 const A: PortSpec = PortSpec {
     name: "A",
-    direction: PortDirection::In,
+    direction: PortDir::In,
     width: 1
 };
 const B: PortSpec = PortSpec {
     name: "B",
-    direction: PortDirection::In,
+    direction: PortDir::In,
     width: 1
 };
 const SINGLE_OUT: PortSpec = PortSpec {
     name: "Out",
-    direction: PortDirection::Out,
+    direction: PortDir::Out,
     width: 1
 };
 
@@ -261,7 +261,7 @@ where
             smallvec![
                 PortSpec {
                     name: "In",
-                    direction: PortDirection::In,
+                    direction: PortDir::In,
                     width: size
                 },
                 SINGLE_OUT,
@@ -439,7 +439,7 @@ where
                 SINGLE_IN,
                 PortSpec {
                     name: "Write",
-                    direction: PortDirection::In,
+                    direction: PortDir::In,
                     width: 1
                 },
                 SINGLE_OUT
@@ -598,17 +598,17 @@ where
             PortSpec {
                 name: "Gate",
                 width: 1,
-                direction: PortDirection::In
+                direction: PortDir::In
             },
             PortSpec {
                 name: "A",
                 width: 1,
-                direction: PortDirection::Inout
+                direction: PortDir::Inout
             },
             PortSpec {
                 name: "B",
                 width: 1,
-                direction: PortDirection::Inout
+                direction: PortDir::Inout
             }
         ];
         (ports, errors)

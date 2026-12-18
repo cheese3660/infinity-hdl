@@ -14,6 +14,10 @@ rust-version.workspace = true
 
 ariadne.workspace = true
 chumsky.workspace = true
+smallbitvec.workspace = true
+logos.workspace = true
+ptree.workspace = true
+pretty.workspace = true
 
 [lints]
 workspace = true

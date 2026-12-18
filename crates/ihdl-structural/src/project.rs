@@ -1,17 +1,22 @@
 ﻿use crate::{
-    ast::{Node, NodeData, NodeExtensions},
     builtin::BuiltinSet,
     elaboration::elaborate,
     local_lowerer::LocalLoweringContext,
     module::Module,
-    parser::{ParserState, parse_file},
     project_config::ProjectConfig,
     world_builder::BaseWorld,
 };
-use ariadne::{Color, Config, IndexType, Label, Report, ReportKind};
 use blotter_lib::{World, WorldType};
-use chumsky::extra::SimpleState;
-use ihdl_common::{Coordinate, HybridCache};
+use chumsky::{error::Rich, extra::SimpleState};
+use ihdl_common::{
+    Coordinate,
+    HybridCache,
+    ast::ModuleDeclaration,
+    get_error,
+    parser::{ParserState, parse_file},
+    ptree::ToPTree,
+    structural::StructuralModuleDeclaration,
+};
 use ptree::{TreeBuilder, print_tree};
 use std::{
     collections::{HashMap, HashSet},
@@ -20,9 +25,11 @@ use std::{
     path::Path,
     rc::Rc
 };
+
+// And now time to start breaking everything again
 pub struct Project<C: BaseWorld> {
     pub parser_state: ParserState,
-    pub module_definitions: HashMap<Rc<str>, Rc<Node>>,
+    pub module_definitions: HashMap<Rc<str>, Rc<StructuralModuleDeclaration>>,
     pub in_progress: HashSet<Rc<str>>,
     pub cache: HybridCache, // We have to do templates and what not here
     pub modules: HashMap<Rc<str>, Rc<Module<C>>>,
@@ -73,88 +80,70 @@ impl<C: BaseWorld> Project<C> {
         }
     }
 
+    fn ingest_common(
+        &mut self,
+        res: Result<ModuleDeclaration, Vec<Rich<String, Coordinate>>>
+    ) -> anyhow::Result<Rc<StructuralModuleDeclaration>> {
+        match res {
+            Ok(x) => match StructuralModuleDeclaration::try_from(x) {
+                Ok(m) => {
+                    let rc = Rc::new(m);
+                    self.module_definitions
+                        .insert(rc.value.module_path.value.clone(), Rc::clone(&rc));
+                    Ok(rc)
+                }
+                Err(e) => {
+                    for err in e {
+                        get_error!(err.coordinate => "Structural violation!", err.coordinate => error("{}",err.value)).eprint(&mut self.cache)?;
+                    }
+                    anyhow::bail!("Module is not a valid structural module!");
+                }
+            },
+            Err(e) => {
+                for err in e {
+                    let range = err.span();
+                    get_error!(range => ("{}",err.to_string()),
+                        range => error("{}", err.reason().to_string())
+                    )
+                    .eprint(&mut self.cache)?;
+                }
+                anyhow::bail!("Could not parse module")
+            }
+        }
+    }
+
     // This outputs the module name for the path
-    pub fn ingest(&mut self, path: impl AsRef<Path>) -> anyhow::Result<()> {
+    pub fn ingest(
+        &mut self,
+        path: impl AsRef<Path>
+    ) -> anyhow::Result<Rc<StructuralModuleDeclaration>> {
         let filename = path.as_ref();
         let filename_str = match filename.to_str() {
             Some(s) => s,
             None => anyhow::bail!("Cannot convert path to filename")
         };
         let doc = std::fs::read_to_string(filename)?;
-        let res = parse_file(filename_str, &doc, &mut self.parser_state);
-        match res {
-            Ok(x) => match &x {
-                Node {
-                    coordinate: _,
-                    value: NodeData::ModuleDeclaration { path, .. }
-                } => {
-                    self.module_definitions.insert(path.clone(), Rc::new(x));
-                    Ok(())
-                }
-                // Anything else would be an error
-                _ => anyhow::bail!("Cannot parse module")
-            },
 
-            Err(e) => {
-                for err in e {
-                    let range = err.span();
-                    Report::build(ReportKind::Error, range.clone())
-                        .with_config(Config::new().with_index_type(IndexType::Byte))
-                        .with_message(err.to_string())
-                        .with_label(
-                            Label::new(range.clone())
-                                .with_message(err.reason().to_string())
-                                .with_color(Color::Red)
-                        )
-                        .finish()
-                        .eprint(&mut self.cache)?;
-                }
-                Ok(())
-            }
-        }
+        let res = parse_file(filename_str, &doc, &mut self.parser_state);
+        self.ingest_common(res)
     }
 
-    pub fn ingest_builtin(&mut self, path: &str, doc: &str) -> anyhow::Result<()> {
+    pub fn ingest_builtin(
+        &mut self,
+        path: &str,
+        doc: &str
+    ) -> anyhow::Result<Rc<StructuralModuleDeclaration>> {
         let rc_path = self.parser_state.intern(path);
         // self.sources.push((rc_path, doc.to_owned()));
         self.cache.insert(rc_path, doc.to_string());
         let res = parse_file(path, &doc, &mut self.parser_state);
-        match res {
-            Ok(x) => match &x {
-                Node {
-                    coordinate: _,
-                    value: NodeData::ModuleDeclaration { path, statements }
-                } => {
-                    self.module_definitions.insert(path.clone(), Rc::new(x));
-                    Ok(())
-                }
-                // Anything else would be an error
-                _ => anyhow::bail!("Cannot parse module")
-            },
-
-            Err(e) => {
-                for err in e {
-                    let range = err.span();
-                    Report::build(ReportKind::Error, range.clone())
-                        .with_config(Config::new().with_index_type(IndexType::Byte))
-                        .with_message(err.to_string())
-                        .with_label(
-                            Label::new(range.clone())
-                                .with_message(err.reason().to_string())
-                                .with_color(Color::Red)
-                        )
-                        .finish()
-                        .eprint(&mut self.cache)?;
-                }
-                Ok(())
-            }
-        }
+        self.ingest_common(res)
     }
 
     pub fn dump_all(&mut self) {
         let mut tree = TreeBuilder::new("Project".to_string());
         for module in self.module_definitions.values() {
-            NodeExtensions::build_tree(module.as_ref(), &mut tree)
+            module.build_node(&mut tree);
         }
         print_tree(&tree.build()).unwrap();
     }

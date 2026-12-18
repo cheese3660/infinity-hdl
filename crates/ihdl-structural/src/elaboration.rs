@@ -1,5 +1,4 @@
 ﻿use crate::{
-    ast::PortDirection,
     module::Module,
     netlist::{GlobalNetId, GlobalNetMember, LocalNetMember},
     project::Project,
@@ -19,6 +18,7 @@ use blotter_lib::{
     fixed::FixedVec3,
 };
 use cgmath::{Deg, Euler, Quaternion, Rotation3};
+use ihdl_common::ast::PortDir;
 use std::{
     collections::{HashMap, HashSet},
     rc::Rc
@@ -431,21 +431,21 @@ pub fn elaborate<C: BaseWorld>(
     let total_input_ports_width: i32 = structural
         .port_specs
         .iter()
-        .filter(|x| x.direction == PortDirection::In)
+        .filter(|x| x.direction == PortDir::In)
         .map(|x| x.size as i32 + 2)
         .sum();
 
     let total_output_ports_width: i32 = structural
         .port_specs
         .iter()
-        .filter(|x| x.direction == PortDirection::Out)
+        .filter(|x| x.direction == PortDir::Out)
         .map(|x| x.size as i32 + 2)
         .sum();
 
     let total_inout_ports_width: i32 = structural
         .port_specs
         .iter()
-        .filter(|x| x.direction == PortDirection::Inout)
+        .filter(|x| x.direction == PortDir::Inout)
         .map(|x| x.size as i32 + 2)
         .sum();
 
@@ -513,7 +513,7 @@ pub fn elaborate<C: BaseWorld>(
             Label::new(format!("{}:0", port.name))
         };
         match port.direction {
-            PortDirection::In => {
+            PortDir::In => {
                 // Okay we start with the label
                 world.place(l1, board_handle, board.cell_pos(next_input_x, 0, true), up);
                 next_input_x += 1;
@@ -532,7 +532,7 @@ pub fn elaborate<C: BaseWorld>(
                 }
                 next_input_x += 1;
             }
-            PortDirection::Out => {
+            PortDir::Out => {
                 world.place(
                     l1,
                     board_handle,
@@ -560,7 +560,7 @@ pub fn elaborate<C: BaseWorld>(
                 }
                 next_output_x += 1;
             }
-            PortDirection::Inout => {
+            PortDir::Inout => {
                 world.place(
                     l1,
                     board_handle,

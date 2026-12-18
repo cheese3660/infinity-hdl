@@ -21,6 +21,7 @@ blotter-lib.workspace = true
 cgmath.workspace = true
 smallvec.workspace = true
 ihdl-common.workspace = true
+pretty.workspace = true
 
 [lints]
 workspace = true
