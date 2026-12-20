@@ -58,6 +58,18 @@ reg count: bit[7:0];
 
 }
 
+Consider the following syntax for declaring a match as being "parallel"
+
+```
+//
+unique match Value {
+    b'xxx1' => {}
+    b'xx1x' => {}
+    b'x1xx' => {}
+    b'1xxx' => {}
+}
+```
+
 Alright, let's start setting up a formal grammar akin to what we have for the structural form, in fact let's just
 straight up start with that and allow more complicated expressions :3
 

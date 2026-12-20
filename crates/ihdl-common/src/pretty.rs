@@ -4,10 +4,13 @@
     Located,
     ast::{
         ArrayTypeData,
+        AttributeData,
+        Attributed,
         BaseSynthTy,
         BaseTy,
         BinaryOpData,
         BinaryOperation,
+        Block,
         CastData,
         ConnectionData,
         ConnectionType,
@@ -730,7 +733,7 @@ impl PrettyPrint for ForLoopData {
     }
 }
 
-impl PrettyPrint for Vec<ProcessStatement> {
+impl PrettyPrint for Block {
     fn to_doc<'a>(&self, alloc: &'a Arena<'a>) -> Doc<'a> {
         let children = alloc.intersperse(self.iter().map(|x| x.to_doc(alloc)), alloc.hardline());
         docs![
@@ -741,5 +744,54 @@ impl PrettyPrint for Vec<ProcessStatement> {
             "}"
         ]
         .group()
+    }
+}
+
+impl<T: PrettyPrint> PrettyPrint for Attributed<T> {
+    fn to_doc<'a>(&self, alloc: &'a Arena<'a>) -> Doc<'a> {
+        let header = if self.attrs.len() > 0 {
+            docs![
+                alloc,
+                "#[",
+                docs![
+                    alloc,
+                    alloc.line_(),
+                    alloc.intersperse(
+                        self.attrs.iter().map(|x| x.to_doc(alloc)),
+                        docs![alloc, ",", alloc.line()]
+                    )
+                ]
+                .nest(4)
+            ]
+            .group()
+        } else {
+            alloc.nil()
+        };
+        docs![alloc, header, alloc.hardline(), self.original.to_doc(alloc)]
+    }
+}
+
+impl PrettyPrint for AttributeData {
+    fn to_doc<'a>(&self, alloc: &'a Arena<'a>) -> Doc<'a> {
+        if self.args.is_empty() {
+            self.name.to_doc(alloc)
+        } else {
+            docs![
+                alloc,
+                self.name.to_doc(alloc),
+                "(",
+                docs![
+                    alloc,
+                    alloc.line_(),
+                    alloc.intersperse(
+                        self.args.iter().map(|x| x.to_doc(alloc)),
+                        docs![alloc, ",", alloc.line()]
+                    )
+                ]
+                .nest(4),
+                ")"
+            ]
+            .group()
+        }
     }
 }

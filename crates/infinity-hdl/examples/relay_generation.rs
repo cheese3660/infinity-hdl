@@ -5,7 +5,7 @@ fn main() {
     let mut generator_cache: GeneratorCache<RelayGenerator> = GeneratorCache::default();
     let mut interner = Interner::default();
 
-    let result = generator_cache.generate((128, true), &mut interner);
+    let result = generator_cache.generate(128, &mut interner);
 
     println!("{}", result.generated_definition.render());
 }

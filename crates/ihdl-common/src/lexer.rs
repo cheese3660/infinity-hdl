@@ -148,6 +148,8 @@ pub enum TokenData<'src> {
     Equate,
     #[token("!=")]
     NotEquate,
+    #[token("#")]
+    Hash,
     #[regex(r"[+-]?[0-9]+", |lex| lex.slice().parse().map_err(|_| LexError::InvalidInteger))]
     Number(IhdlNumber),
     #[regex(r"b'[01xX_]+'", |lex| {
@@ -222,7 +224,8 @@ impl<'src> fmt::Display for TokenData<'src> {
             TokenData::LBrace => write!(f, "{{"),
             TokenData::RBrace => write!(f, "}}"),
             TokenData::Equate => write!(f, "=="),
-            TokenData::NotEquate => write!(f, "!=")
+            TokenData::NotEquate => write!(f, "!="),
+            TokenData::Hash => write!(f, "#")
         }
     }
 }

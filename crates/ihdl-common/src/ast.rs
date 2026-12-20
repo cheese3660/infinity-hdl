@@ -4,11 +4,12 @@
 use crate::{Coordinate, IhdlNumber, Locatable, Located, Synthetic};
 use std::{
     fmt::{Display, Formatter},
+    ops::Deref,
     rc::Rc
 };
 // Very basic single member structs
 
-pub struct ModDecData<S = ModuleStatement> {
+pub struct ModDecData<S = AttributedModuleStatement> {
     pub module_path: ModulePath,
     pub statements: Vec<S>
 }
@@ -60,6 +61,17 @@ impl Locatable for ModuleStatement {
             ModuleStatement::EntityStatement(e) => e.location(),
             ModuleStatement::Process(p) => p.location(),
             ModuleStatement::Noop => Coordinate::default()
+        }
+    }
+}
+
+pub type AttributedModuleStatement = Attributed<ModuleStatement>;
+
+impl<T: Into<ModuleStatement>> From<T> for AttributedModuleStatement {
+    fn from(value: T) -> Self {
+        Self {
+            original: value.into(),
+            attrs: Vec::new()
         }
     }
 }
@@ -958,7 +970,7 @@ impl From<ArrayType<GeneralType>> for GeneralType {
 pub struct ProcessData {
     pub name: Ident,
     pub sensitivity: Option<Expression>,
-    pub body: Vec<UnconditionalProcessStatement>
+    pub body: Vec<AttributedUnconditionalProcessStatement>
 }
 
 impl ProcessData {
@@ -981,7 +993,7 @@ impl ProcessData {
         }
     }
 
-    pub fn add(&mut self, v: impl Into<UnconditionalProcessStatement>) {
+    pub fn add(&mut self, v: impl Into<AttributedUnconditionalProcessStatement>) {
         self.body.push(v.into());
     }
 }
@@ -1011,6 +1023,17 @@ pub enum UnconditionalProcessStatement {
     RegisterDeclaration(RegisterDeclaration),
     RegisterInitialization(RegisterInitialization),
     General(ProcessStatement)
+}
+
+pub type AttributedUnconditionalProcessStatement = Attributed<UnconditionalProcessStatement>;
+
+impl<T: Into<UnconditionalProcessStatement>> From<T> for Attributed<UnconditionalProcessStatement> {
+    fn from(value: T) -> Self {
+        Self {
+            original: value.into(),
+            attrs: Vec::new()
+        }
+    }
 }
 
 impl From<RoutingData> for UnconditionalProcessStatement {
@@ -1105,6 +1128,17 @@ pub enum ProcessStatement {
     ForLoop(ForLoop),
     Block(Block),
     Empty
+}
+
+pub type AttributedProcessStatement = Attributed<ProcessStatement>;
+
+impl<T: Into<ProcessStatement>> From<T> for AttributedProcessStatement {
+    fn from(value: T) -> Self {
+        AttributedProcessStatement {
+            original: value.into(),
+            attrs: Vec::new()
+        }
+    }
 }
 
 impl<T: Into<ProcessStatement>> From<T> for UnconditionalProcessStatement {
@@ -1426,11 +1460,11 @@ impl From<Vec<ProcessStatement>> for ProcessStatement {
     }
 }
 
-pub type Block = Located<Vec<ProcessStatement>>;
+pub type Block = Located<Vec<AttributedProcessStatement>>;
 
-impl From<ProcessStatement> for Block {
-    fn from(value: ProcessStatement) -> Self {
-        if let ProcessStatement::Block(block) = value {
+impl From<AttributedProcessStatement> for Block {
+    fn from(value: AttributedProcessStatement) -> Self {
+        if let ProcessStatement::Block(block) = value.original {
             block
         } else {
             vec![value].into()
@@ -1438,9 +1472,24 @@ impl From<ProcessStatement> for Block {
     }
 }
 
-impl From<Vec<ProcessStatement>> for Block {
-    fn from(value: Vec<ProcessStatement>) -> Self {
-        value.synth()
+impl From<ProcessStatement> for Block {
+    fn from(value: ProcessStatement) -> Self {
+        if let ProcessStatement::Block(block) = value {
+            block
+        } else {
+            vec![AttributedProcessStatement::from(value)].into()
+        }
+    }
+}
+
+impl<T: Into<AttributedProcessStatement>> From<Vec<T>> for Block {
+    fn from(value: Vec<T>) -> Self {
+        value
+            .into_iter()
+            .map(|x| x.into())
+            .collect::<Vec<_>>()
+            .synth()
+            .into()
     }
 }
 
@@ -1449,6 +1498,39 @@ impl From<Block> for ProcessStatement {
         Self::Block(value)
     }
 }
+
+pub struct AttributeData {
+    pub name: Ident,
+    pub args: Vec<Expression>
+}
+
+pub type Attribute = Located<AttributeData>;
+
+impl From<AttributeData> for Attribute {
+    fn from(value: AttributeData) -> Self {
+        value.synth()
+    }
+}
+
+pub struct Attributed<T> {
+    pub original: T,
+    pub attrs: Vec<Attribute>
+}
+
+impl<T> Attributed<T> {
+    pub fn add_attr(&mut self, attr: impl Into<Attribute>) {
+        self.attrs.push(attr.into());
+    }
+}
+
+impl<T> Deref for Attributed<T> {
+    type Target = T;
+    fn deref(&self) -> &Self::Target {
+        &self.original
+    }
+}
+
+// Leaf nodes
 
 pub type ModulePath = Located<Rc<str>>;
 pub type Ident = Located<Rc<str>>;

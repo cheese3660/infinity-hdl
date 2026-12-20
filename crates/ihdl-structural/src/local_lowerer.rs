@@ -1,5 +1,5 @@
 ﻿use crate::{
-    module::{GenericResolutionError, Module, StructuralModule, StructuralPort},
+    module::{GenericResolutionError, Module, PortLocation, StructuralModule, StructuralPort},
     netlist::{LocalNetId, LocalNetMember, merge_nets},
     project::{CircularDependency, ModuleImportError, Project},
     world_builder::BaseWorld,
@@ -9,6 +9,8 @@ use ihdl_common::{
     Coordinate,
     Locatable,
     ast::{
+        Attribute,
+        Attributed,
         BinaryOperation,
         Connection,
         ConnectionData,
@@ -215,7 +217,63 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
         }
     }
 
-    fn handle_port(&mut self, port_stmt: &PortStatement) {
+    fn get_attribute_number(&mut self, attr: &Attribute) -> Option<u16> {
+        if attr.args.len() == 0 {
+            None
+        } else if attr.args.len() > 1 {
+            get_error!(
+                attr.coordinate => "Unexpected number of arguments to a port location attribute",
+                attr.coordinate => error("Got {} arguments for the port location attribute '{}', expected 1", attr.args.len(), attr.name)
+            )
+            .eprint(&mut self.project.cache)
+            .unwrap();
+            None
+        } else {
+            match &attr.args[0] {
+                Expression::Primary(Primary::Number(n)) => match u16::try_from(n.value) {
+                    Ok(v) => Some(v),
+                    Err(e) => {
+                        get_error!(
+                            n.coordinate => "Argument out of bounds for a port location attribute",
+                            n.coordinate => error("Argument {} out of bounds for the port location attribute '{}'", n.value, attr.name)
+                        )
+                        .eprint(&mut self.project.cache)
+                        .unwrap();
+                        None
+                    }
+                },
+                v => {
+                    let v_loc = v.location();
+                    get_error!(
+                        v_loc => "Expected integer literal for port location attribute",
+                        attr.location() => error("Expected integer literal for port location attribute '{}'", attr.name)
+                    )
+                    .eprint(&mut self.project.cache)
+                    .unwrap();
+                    None
+                }
+            }
+        }
+    }
+
+    fn get_port_location(&mut self, attrs: &[Attribute]) -> PortLocation {
+        for attr in attrs {
+            match attr.name.value.as_ref() {
+                "left" => return PortLocation::Left(self.get_attribute_number(attr)),
+                "right" => return PortLocation::Right(self.get_attribute_number(attr)),
+                "top" => return PortLocation::Top(self.get_attribute_number(attr)),
+                "bottom" => return PortLocation::Bottom(self.get_attribute_number(attr)),
+                _ => continue
+            }
+        }
+        PortLocation::Auto
+    }
+
+    fn get_port_multinet(&mut self, attrs: &[Attribute]) -> bool {
+        attrs.iter().any(|x| x.name.value.as_ref() == "multinet")
+    }
+
+    fn handle_port(&mut self, port_stmt: &PortStatement, attrs: &[Attribute]) {
         let PortStatement {
             coordinate,
             value:
@@ -234,6 +292,22 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
         }
 
         self.definitions.insert(name.clone(), coordinate.clone());
+        let loc = self.get_port_location(attrs);
+        let multinet = self.get_port_multinet(attrs);
+
+        if multinet && direction.value != PortDir::Out {
+            let attr = attrs
+                .iter()
+                .filter(|x| x.name.value.as_ref() == "multinet")
+                .collect::<Vec<_>>()[0];
+            get_error!(
+                coordinate => "Only out ports can be multinet",
+                attr.coordinate => error("#[multinet] found on non-out port"),
+                direction.coordinate => note("Port is defined as '{direction}'")
+            )
+            .eprint(&mut self.project.cache)
+            .unwrap();
+        }
 
         let size = self.get_type_size(ty);
         // Now let's create size local nets
@@ -250,7 +324,9 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
             name: Rc::clone(name),
             definition_location: coordinate.clone(),
             direction: direction.value,
-            size
+            size,
+            location: loc,
+            allow_multi_net: multinet
         })
     }
 
@@ -855,12 +931,22 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                 let ports = structural
                     .port_specs
                     .iter()
-                    .map(|x| (Rc::clone(&x.name), (x.size, x.definition_location.clone())))
+                    .map(|x| {
+                        (
+                            Rc::clone(&x.name),
+                            (x.size, x.definition_location.clone(), x.allow_multi_net)
+                        )
+                    })
                     .collect::<HashMap<Rc<str>, _>>();
                 for (port, signals, _) in self.handle_connections(
                     connections,
-                    |name| ports.get(name).map(|(size, _)| *size),
-                    |name| false,
+                    |name| ports.get(name).map(|(size, _, _)| *size),
+                    |name| {
+                        ports
+                            .get(name)
+                            .map(|(_, _, multi)| *multi)
+                            .unwrap_or_default()
+                    },
                     |this, name, (full, n, vec)| {
                         get_error!(
                             full => "Unknown port",
@@ -870,15 +956,17 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                         .unwrap()
                     },
                     |this, name, (full, n, vec)| {
+                        let (_, loc, _) = ports.get(name).unwrap();
                         get_error!(
                             full => "Unexpected multi-net connection",
-                            n => error("User-defined modules do not support multi-net connections")
+                            n => error("Multinet connection on port '{name}'"),
+                            loc => note("Port '{name}' is not defined with #[multinet]")
                         )
                         .eprint(&mut this.project.cache)
                         .unwrap()
                     },
                     |this, name, sz, (full, n, vec)| {
-                        let (sz2, loc) = ports.get(name).unwrap();
+                        let (sz2, loc, _) = ports.get(name).unwrap();
                         get_error!(
                             full => "Mismatched connection sizes",
                             vec => error("This signal is of length {sz}"),
@@ -906,12 +994,18 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
     fn build(mut self) -> (Rc<Module<C>>, Vec<CircularDependency>) {
         let tree = Rc::clone(&self.tree);
         for stmt in tree.statements.iter() {
+            let Attributed {
+                original: stmt,
+                attrs
+            } = stmt;
             match stmt {
                 StructuralModuleStatement::Error => continue,
                 StructuralModuleStatement::ImportStatement(import_stmt) => {
                     self.handle_import(import_stmt)
                 }
-                StructuralModuleStatement::PortStatement(port_stmt) => self.handle_port(port_stmt),
+                StructuralModuleStatement::PortStatement(port_stmt) => {
+                    self.handle_port(port_stmt, &attrs)
+                }
                 StructuralModuleStatement::SignalDeclaration(signal_stmt) => {
                     self.handle_signal(signal_stmt)
                 }

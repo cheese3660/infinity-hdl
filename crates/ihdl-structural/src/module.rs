@@ -29,11 +29,21 @@ pub enum Module<C: BaseWorld> {
     Structural(StructuralModule<C>)
 }
 
+pub enum PortLocation {
+    Auto,
+    Left(Option<u16>),
+    Right(Option<u16>),
+    Top(Option<u16>),
+    Bottom(Option<u16>)
+}
+
 pub struct StructuralPort {
     pub name: Rc<str>,
     pub definition_location: Coordinate,
     pub direction: PortDir,
-    pub size: u16
+    pub size: u16,
+    pub location: PortLocation,
+    pub allow_multi_net: bool
 }
 
 // What goes into a structural model?

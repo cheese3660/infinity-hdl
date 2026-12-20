@@ -409,6 +409,9 @@ pub fn elaborate<C: BaseWorld>(
     // D is an inout
     // O is an output
     // C is a regular component
+    //
+    // TODO: Redo this to take into account the port placement attributes
+
     let true_width = grid_width.max(total_input_ports_width.max(total_output_ports_width)) + 4;
     let true_depth = grid_depth.max(total_inout_ports_width) + 4;
 

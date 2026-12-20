@@ -4,6 +4,9 @@
     ast::{
         ArrayType,
         ArrayTypeData,
+        Attribute,
+        AttributeData,
+        Attributed,
         BaseSynthTy,
         BaseSynthType,
         BaseTy,
@@ -478,6 +481,59 @@ where
     .boxed()
 }
 
+pub fn attribute_parser<'tokens, 'src: 'tokens, I>()
+-> impl Parser<'tokens, I, Attribute, ParserExtra<'tokens, 'src>> + Clone
+where
+    I: ValueInput<'tokens, Token = TokenData<'src>, Span = Coordinate>
+{
+    ident_parser()
+        .then(
+            expr_parser()
+                .separated_by(just(TokenData::Comma))
+                .allow_trailing()
+                .collect::<Vec<_>>()
+                .delimited_by(just(TokenData::LParen), just(TokenData::RParen))
+                .or_not()
+                .map(|x| x.unwrap_or_default())
+        )
+        .labelled("attribute")
+        .map(|(name, args)| AttributeData { name, args })
+        .spanned()
+        .boxed()
+}
+
+pub fn attributes_parser<'tokens, 'src: 'tokens, I>()
+-> impl Parser<'tokens, I, Vec<Attribute>, ParserExtra<'tokens, 'src>> + Clone
+where
+    I: ValueInput<'tokens, Token = TokenData<'src>, Span = Coordinate>
+{
+    just(TokenData::Hash)
+        .ignore_then(
+            attribute_parser()
+                .separated_by(just(TokenData::Comma))
+                .allow_trailing()
+                .collect::<Vec<_>>()
+                .delimited_by(just(TokenData::LBracket), just(TokenData::RBracket))
+        )
+        .labelled("attributes")
+        .repeated()
+        .collect::<Vec<_>>()
+        .map(|x| x.into_iter().flatten().collect::<Vec<_>>())
+}
+
+pub fn attributed_parser<'tokens, 'src: 'tokens, I, T>(
+    s: impl Parser<'tokens, I, T, ParserExtra<'tokens, 'src>> + Clone + 'tokens
+) -> impl Parser<'tokens, I, Attributed<T>, ParserExtra<'tokens, 'src>> + Clone
+where
+    I: ValueInput<'tokens, Token = TokenData<'src>, Span = Coordinate>,
+    T: 'tokens
+{
+    attributes_parser()
+        .then(s)
+        .map(|(attrs, original)| Attributed { original, attrs })
+        .boxed()
+}
+
 pub fn port_parser<'tokens, 'src: 'tokens, I>()
 -> impl Parser<'tokens, I, PortStatement, ParserExtra<'tokens, 'src>> + Clone
 where
@@ -524,6 +580,7 @@ where
         .ignore_then(ident_parser())
         .then_ignore(just(TokenData::Assign))
         .then(expr_parser())
+        .then_ignore(just(TokenData::Semicolon))
         .labelled("signal initialization")
         .map(|(name, init)| SignalInitializationData { name, init })
         .spanned()
@@ -554,7 +611,8 @@ where
         .ignore_then(ident_parser())
         .then_ignore(just(TokenData::Set))
         .then(expr_parser())
-        .labelled("signal initialization")
+        .then_ignore(just(TokenData::Semicolon))
+        .labelled("constant statement")
         .map(|(name, value)| ConstantData { name, value })
         .spanned()
         .boxed()
@@ -660,6 +718,7 @@ where
         .ignore_then(ident_parser())
         .then_ignore(just(TokenData::Update))
         .then(expr_parser())
+        .then_ignore(just(TokenData::Semicolon))
         .labelled("register initialization")
         .map(|(name, init)| RegisterInitializationData { name, init })
         .spanned()
@@ -691,6 +750,7 @@ where
         .ignore_then(ident_parser())
         .then_ignore(just(TokenData::Set))
         .then(expr_parser())
+        .then_ignore(just(TokenData::Semicolon))
         .labelled("variable initialization")
         .map(|(name, init)| VariableInitializationData { name, init })
         .spanned()
@@ -710,7 +770,7 @@ where
             .map(|_| ProcessStatement::Error)
     ));
 
-    stmt_with_recovery
+    attributed_parser(stmt_with_recovery)
         .repeated()
         .collect::<Vec<_>>()
         .delimited_by(just(TokenData::LBrace), just(TokenData::RBrace))
@@ -925,7 +985,7 @@ where
                 .delimited_by(just(TokenData::LParen), just(TokenData::RParen))
         )
         .then(
-            stmt_with_recovery
+            attributed_parser(stmt_with_recovery)
                 .repeated()
                 .collect::<Vec<_>>()
                 .delimited_by(just(TokenData::LBrace), just(TokenData::RBrace))
@@ -983,7 +1043,7 @@ where
         .ignore_then(path_parser())
         .then_ignore(just(TokenData::Semicolon))
         .then(
-            stmt_with_recovery
+            attributed_parser(stmt_with_recovery)
                 .repeated()
                 .collect::<Vec<_>>()
                 .recover_with(via_parser(nested_delimiters(

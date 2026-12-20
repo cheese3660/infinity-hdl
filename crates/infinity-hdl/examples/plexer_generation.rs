@@ -5,7 +5,7 @@ fn main() {
     let mut generator_cache: GeneratorCache<PlexerGenerator> = GeneratorCache::default();
     let mut interner = Interner::default();
 
-    let result = generator_cache.generate((4, false), &mut interner);
+    let result = generator_cache.generate(4, &mut interner);
 
     println!("{}", result.generated_definition.render());
 }

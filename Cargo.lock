@@ -570,6 +570,7 @@ dependencies = [
  "ariadne",
  "ihdl-common",
  "logos",
+ "smallvec",
 ]
 
 [[package]]

@@ -3,6 +3,7 @@
     Locatable,
     Located,
     ast::{
+        Attributed,
         BaseSynthTy,
         BaseSynthType,
         BinaryOperation,
@@ -31,7 +32,7 @@
 }
 };
 
-pub type StructuralModuleDeclaration = Located<ModDecData<StructuralModuleStatement>>;
+pub type StructuralModuleDeclaration = Located<ModDecData<AttributedStructuralModuleStatement>>;
 
 // Structural gets rid of "Constant" declarations and "Process" statements as top level options
 // (There are other parts of the subset - like where types are allowed/which expressions that needs
@@ -58,6 +59,17 @@ impl Locatable for StructuralModuleStatement {
             StructuralModuleStatement::RoutingStatement(r) => r.location(),
             StructuralModuleStatement::EntityStatement(e) => e.location(),
             StructuralModuleStatement::Noop => Coordinate::default()
+        }
+    }
+}
+
+pub type AttributedStructuralModuleStatement = Attributed<StructuralModuleStatement>;
+
+impl<T: Into<StructuralModuleStatement>> From<T> for AttributedStructuralModuleStatement {
+    fn from(value: T) -> Self {
+        Self {
+            original: value.into(),
+            attrs: Vec::new()
         }
     }
 }
@@ -143,29 +155,46 @@ impl TryFrom<ModuleDeclaration> for StructuralModuleDeclaration {
         let mut statements = Vec::new();
         let mut errors = Vec::new();
         for stmnt in value.value.statements {
-            match stmnt {
-                ModuleStatement::Error => statements.push(StructuralModuleStatement::Error),
-                ModuleStatement::ImportStatement(import_stmt) => {
-                    statements.push(StructuralModuleStatement::ImportStatement(import_stmt))
-                }
+            let Attributed { original, attrs } = stmnt;
+            match original {
+                ModuleStatement::Error => statements.push(Attributed {
+                    original: StructuralModuleStatement::Error,
+                    attrs
+                }),
+                ModuleStatement::ImportStatement(import_stmt) => statements.push(Attributed {
+                    original: StructuralModuleStatement::ImportStatement(import_stmt),
+                    attrs
+                }),
                 ModuleStatement::PortStatement(port_stmt) => {
                     if port_stmt.validate(&mut errors) {
-                        statements.push(StructuralModuleStatement::PortStatement(port_stmt))
+                        statements.push(Attributed {
+                            original: StructuralModuleStatement::PortStatement(port_stmt),
+                            attrs
+                        })
                     }
                 }
                 ModuleStatement::SignalDeclaration(sig_decl) => {
                     if sig_decl.validate(&mut errors) {
-                        statements.push(StructuralModuleStatement::SignalDeclaration(sig_decl))
+                        statements.push(Attributed {
+                            original: StructuralModuleStatement::SignalDeclaration(sig_decl),
+                            attrs
+                        })
                     }
                 }
                 ModuleStatement::SignalInitialization(sig_init) => {
                     if sig_init.validate(&mut errors) {
-                        statements.push(StructuralModuleStatement::SignalInitialization(sig_init))
+                        statements.push(Attributed {
+                            original: StructuralModuleStatement::SignalInitialization(sig_init),
+                            attrs
+                        })
                     }
                 }
                 ModuleStatement::RoutingStatement(route) => {
                     if route.validate(&mut errors) {
-                        statements.push(StructuralModuleStatement::RoutingStatement(route))
+                        statements.push(Attributed {
+                            original: StructuralModuleStatement::RoutingStatement(route),
+                            attrs
+                        })
                     }
                 }
                 ModuleStatement::ConstantStatement(c) => errors.push(StructuralViolation {
@@ -174,7 +203,10 @@ impl TryFrom<ModuleDeclaration> for StructuralModuleDeclaration {
                 }),
                 ModuleStatement::EntityStatement(entity) => {
                     if entity.validate(&mut errors) {
-                        statements.push(StructuralModuleStatement::EntityStatement(entity))
+                        statements.push(Attributed {
+                            original: StructuralModuleStatement::EntityStatement(entity),
+                            attrs
+                        })
                     }
                 }
                 ModuleStatement::Process(p) => errors.push(StructuralViolation {

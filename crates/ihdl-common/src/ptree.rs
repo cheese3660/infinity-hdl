@@ -6,10 +6,13 @@ use crate::{
     Located,
     ast::{
         ArrayTypeData,
+        AttributeData,
+        Attributed,
         BaseSynthTy,
         BaseTy,
         BinaryOpData,
         BinaryOperation,
+        Block,
         CastData,
         ConnectionData,
         ConnectionType,
@@ -525,7 +528,7 @@ impl ToPTree for IfStatementData {
     }
 }
 
-impl ToPTree for Vec<ProcessStatement> {
+impl ToPTree for Block {
     fn build_node(&self, builder: &mut TreeBuilder) {
         for stmt in self.iter() {
             stmt.build_node(builder);
@@ -571,5 +574,32 @@ impl ToPTree for ForLoopData {
         self.body.build_node(builder);
         builder.end_child();
         builder.end_child();
+    }
+}
+
+impl<T: ToPTree> ToPTree for Attributed<T> {
+    fn build_node(&self, builder: &mut TreeBuilder) {
+        if self.attrs.len() > 0 {
+            builder.begin_child("Attributed".to_string());
+            builder.begin_child("Attributes".to_string());
+            for attr in self.attrs.iter() {
+                attr.build_node(builder);
+            }
+            builder.end_child();
+        }
+        self.original.build_node(builder);
+        if self.attrs.len() > 0 {
+            builder.end_child();
+        }
+    }
+}
+
+impl ToPTree for AttributeData {
+    fn build_node(&self, builder: &mut TreeBuilder) {
+        builder.begin_child("Attribute".to_string());
+        self.name.build_node(builder);
+        for arg in self.args.iter() {
+            arg.build_node(builder);
+        }
     }
 }

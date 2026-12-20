@@ -27,6 +27,7 @@ pub mod parser;
 pub mod pretty;
 pub mod ptree;
 pub mod structural;
+pub mod utility;
 
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub struct Coordinate {
@@ -291,7 +292,7 @@ impl Cache<Rc<str>> for HybridCache {
     }
 }
 
-#[derive(Clone)]
+#[derive(Clone, Hash, PartialEq, Eq, Debug)]
 pub struct BitString {
     pub bits: SmallBitVec,
     pub dont_care: SmallBitVec
@@ -354,6 +355,25 @@ impl BitString {
             }
         }
         BitString { bits, dont_care }
+    }
+
+    pub fn len(&self) -> usize {
+        self.bits.len()
+    }
+
+    pub fn at(&self, index: usize) -> Option<bool> {
+        if index >= self.bits.len() {
+            None
+        } else if self.dont_care[index] {
+            None
+        } else {
+            Some(self.bits[index])
+        }
+    }
+    pub fn dont_care(len: usize) -> Self {
+        let bits = SmallBitVec::from_elem(len, false);
+        let dont_care = SmallBitVec::from_elem(len, true);
+        Self { bits, dont_care }
     }
 }
 
