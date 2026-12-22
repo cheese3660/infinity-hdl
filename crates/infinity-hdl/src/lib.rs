@@ -1,20 +1,12 @@
 extern crate core;
 
+pub mod array_explosion;
+pub mod builtin;
+pub mod comptime_elaborate;
 pub mod generation;
 pub mod module;
 pub mod project;
-
-pub fn add(left: u64, right: u64) -> u64 {
-    left + right
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn it_works() {
-        let result = add(2, 2);
-        assert_eq!(result, 4);
-    }
-}
+pub mod sihdl_export;
+pub mod structural_synthesis;
+pub mod utilities;
+pub mod vector_normalization;

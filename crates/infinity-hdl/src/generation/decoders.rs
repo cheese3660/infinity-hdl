@@ -40,20 +40,24 @@
 //
 //
 //
+use crate::{comptime_elaborate::Project, generation::Generator, module::GeneratedModule};
+use ihdl_common::{add, ast::ModDecData, connection, entity};
 use smallvec::{SmallVec, smallvec};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum DefaultType {
+    #[default]
     NoDefault, /* I.E. all cases are handled -- or a default is determined explicitly or
                 * implicitly not to be needed */
     NandDefault /* This choice will add an extra tick of delay to the decoder ... we can do
                  * better Defaults eventually */
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
 pub struct DecoderReport {
     pub true_codes: Vec<Vec<ihdl_common::BitString>>,
-    pub default_type: DefaultType
+    pub default_type: DefaultType,
+    pub width: u16
 }
 
 impl DecoderReport {
@@ -207,7 +211,201 @@ impl DecoderReport {
                 .iter()
                 .map(|&len| iter.by_ref().take(len).collect())
                 .collect(),
-            default_type: default_mode
+            default_type: default_mode,
+            width: bit_count
+        }
+    }
+
+    pub fn is_one_hot(&self) -> bool {
+        // Basically if every single case is such that it has one single non don't care 1 or 0
+        // Then this is a one hot decoder and can be vastly simplified
+        self.true_codes.iter().all(|x| {
+            x.iter()
+                .all(|y| y.dont_care.iter().filter(|x| *x).count() == y.len() - 1)
+        })
+    }
+}
+
+#[derive(Default, Debug, Clone)]
+pub struct DecoderGenerator {
+    pub next: usize
+}
+
+// TODO: Mega decoder optimizations at some point
+impl Generator for DecoderGenerator {
+    type Args = DecoderReport;
+
+    fn generate(&mut self, report: Self::Args, project: &mut Project) -> GeneratedModule {
+        let name = project.intern(&format!(
+            "__Generated.Decoder.Decoder{}Id{}",
+            report.width, self.next
+        ));
+        let mut module = ModDecData::new(name);
+        self.next += 1;
+
+        let needs_default = report.default_type != DefaultType::NoDefault;
+        let one_hot = report.is_one_hot();
+
+        // Let's set up all the ports for the decoder
+        add!((module, project):
+            import("MHG.Buffer" as Buffer);
+            import("MHG.Inverter" as Inverter);
+            port(in Select: report.width);
+            repeat i (report.true_codes.len()) times {
+                #[multinet]
+                port(out("Case{i}") : 1);
+            }
+            if (needs_default) {
+                #[multinet]
+                port(out Default : 1);
+                signal(PreOut : report.true_codes.len() as u16);
+                signal(NandDefault : 1);
+                repeat i (report.true_codes.len()) times {
+                    let case_sig = intern(format!("Case{i}").as_str());
+                    entity(("OutBuf{i}"): Buffer(
+                        In = PreOut[i],
+                        Out = (case_sig)
+                    ));
+                }
+                entity(("DefaultInv"): Inverter(
+                    In = NandDefault,
+                    Out = Default
+                ))
+            }
+            if (one_hot) {
+                repeat i (report.true_codes.len()) times {
+                    let case = &report.true_codes[i];
+                    let case_sig = intern(format!("Case{i}").as_str());
+                    repeat j (case.len()) times {
+                        let bitstring = &case[j];
+                        let idx = bitstring.dont_care.iter().position(|x| !x).unwrap();
+                        let bit = bitstring.bits[idx];
+                        if (needs_default)
+                        {
+                            if (bit) {
+                                entity(("CaseInBuf{i}_{j}"): Buffer(
+                                    In = Select[idx],
+                                    Out => PreOut[i],
+                                    Out => NandDefault,
+                                ));
+                            } else {
+                                entity(("CaseInInv{i}_{j}"): Inverter(
+                                    In = Select[idx],
+                                    Out => PreOut[i],
+                                    Out => NandDefault,
+                                ))
+                            }
+                        } else {
+                            if (bit) {
+                                entity(("CaseInBuf{i}_{j}"): Buffer(
+                                    In = Select[idx],
+                                    Out = (&case_sig)
+                                ));
+                            } else {
+                                entity(("CaseInInv{i}_{j}"): Inverter(
+                                    In = Select[idx],
+                                    Out = (&case_sig)
+                                ))
+                            }
+                        }
+                    }
+                }
+            } else {
+                // Now this is going to be your pretty standard decoder construction
+                // let flattened_cases = report.true_codes.iter().flatten().collect::<Vec<_>>();
+
+                repeat i (report.true_codes.len()) times {
+                    let case_sig = intern(format!("Case{i}").as_str());
+                    let case = &report.true_codes[i];
+                    repeat j (case.len()) times {
+                        signal(("Case{i}_{j}_In") : 1);
+                        let sig_name = intern(format!("Case{i}_{j}_In").as_str());
+                        if (needs_default)
+                        {
+                            entity(("Inv{i}_{j}"): Inverter(
+                                In = (sig_name),
+                                Out => PreOut[i],
+                                Out => NandDefault,
+                            ));
+                        } else {
+                            entity(("Inv{i}_{j}"): Inverter(
+                                In = (sig_name),
+                                Out = (&case_sig)
+                            ));
+                        }
+                    }
+                }
+            }
+        );
+        if !one_hot {
+            for b in 0..report.width {
+                let relevant_cases = report
+                    .true_codes
+                    .iter()
+                    .enumerate()
+                    .map(|(case, x)| {
+                        (
+                            case,
+                            x.iter()
+                                .enumerate()
+                                .filter(|(subcase, y)| !y.dont_care[b as usize])
+                                .map(|(x, y)| (x, y.bits[b as usize]))
+                                .collect::<Vec<_>>()
+                        )
+                    })
+                    .collect::<Vec<_>>();
+                // This is where we have to do a bunch of bullshit
+                let mut pos_cases = Vec::new();
+                let mut neg_cases = Vec::new();
+
+                for &(case, ref subcases) in &relevant_cases {
+                    let mut pos = Vec::new();
+                    let mut neg = Vec::new();
+                    for &(subcase, value) in subcases {
+                        if value {
+                            pos.push(subcase);
+                        } else {
+                            neg.push(subcase);
+                        }
+                    }
+                    if !pos.is_empty() {
+                        pos_cases.push((case, pos));
+                    }
+                    if !neg.is_empty() {
+                        neg_cases.push((case, neg));
+                    }
+                }
+
+                if !pos_cases.is_empty() {
+                    let mut case_entity = entity!(project; ("CaseInv{b}"): Inverter(
+                        In = Select[b]
+                    ));
+                    for (case, subcases) in pos_cases {
+                        for subcase in subcases {
+                            let sig_name =
+                                project.intern(format!("Case{case}_{subcase}_In").as_str());
+                            case_entity.add_connection(connection!(project; Out => (sig_name)))
+                        }
+                    }
+                    module.add(case_entity);
+                }
+                if !neg_cases.is_empty() {
+                    let mut case_entity = entity!(project; ("CaseBuf{b}"): Buffer(
+                        In = Select[b]
+                    ));
+                    for (case, subcases) in neg_cases {
+                        for subcase in subcases {
+                            let sig_name =
+                                project.intern(format!("Case{case}_{subcase}_In").as_str());
+                            case_entity.add_connection(connection!(project; Out => (sig_name)))
+                        }
+                    }
+                    module.add(case_entity);
+                }
+            }
+        }
+        GeneratedModule {
+            generated_definition: Box::new(module.into())
         }
     }
 }

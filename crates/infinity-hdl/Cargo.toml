@@ -15,6 +15,10 @@ ariadne.workspace = true
 logos.workspace = true
 ihdl-common.workspace = true
 smallvec.workspace = true
+itertools.workspace = true
+chumsky.workspace = true
+anyhow.workspace = true
+zip.workspace = true
 
 [lints]
 workspace = true

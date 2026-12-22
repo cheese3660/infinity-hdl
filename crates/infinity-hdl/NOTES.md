@@ -31,12 +31,12 @@ var partials = A xor B;
     var s: bit[7:0];
     for i in 0:7 { // We can reuse range syntax here, saying 0:7 as 0 to 7 (inclusive)
         s[i] = partials[i] xor c;
-        c = (partials[i] ?? c) or early_carries[i];
+        c = (c if partials[i]) || early_carries[i];
         // Do we ever want to allow early breaking?
     }
 
     S := sums;
-    Co := carry_ins[8];
+    Co := c;
 
 }
 
@@ -70,136 +70,4 @@ unique match Value {
 }
 ```
 
-Alright, let's start setting up a formal grammar akin to what we have for the structural form, in fact let's just
-straight up start with that and allow more complicated expressions :3
-
-```
-Module := ModuleDeclaration ModuleStatement*;
-
-ModuleDeclaration := 'module' Path ';' ;
-
-ModuleStatement := ImportStatement
-                |  PortStatement
-                |  SignalStatement
-                |  SignalInitialization
-                |  ConstantStatement
-                |  RoutingStatement
-                |  EntityStatement
-                |  Process
-                |  ';' // Allow no ops
-                ;
-
-ImportStatement := 'import' Path 'as' IDENT ';' ;
-
-PortStatement := 'port' Direction IDENT ':' SynthType ';' ;
-
-SignalStatement := 'signal' IDENT ':' SynthType ';' ;
-
-SignalInitialization := 'signal' IDENT ':=' Expression ';'
-
-RoutingStatement := Expression ':=' Expression ';'
-
-ConstantStatment := 'const' IDENT '=' Expression;
-
-// Start with a more complicated expression syntax
-Expression := Primary
-           |  'not' Expression
-           |  '(' Expression ')'
-           |  Expression Index
-           |  Expression '..' Expression
-           |  Expression '||' Expression
-           |  Expression 'and' Expression
-           |  Expression 'or' Expression
-           |  Expression 'xor' Expression
-           |  Expression '==' Expression
-           |  Expression '!=' Expression
-           |  Expression 'if' Expression ('else' Expression)?
-           |  Expression ':' Expression // A general "range" expression
-           |  Expression 'as' Type
-           ;
-
-Primary := IDENT
-        |  NUMBER // a number specifically meant to be used fo
-        |  STRING // a binary/octal/decimal/hex string representing a value
-        |  '*' // Explicitly no connection - this might change in the future
-        ;
-
-// Indexing is symmetric for arrays and 
-Index := '[' Expression ']' ;
-
-EntityStatement := IDENT ':' Ident GenericList? ConnectionList ';'
-
-GenericList := '<' (GenericParameter (',' GenericParameter)*)? '>' ;
-
-GenericParameter := IDENT ':=' Expression ; // Allow arbitrary expressions for generic parameters
-
-ConnectionList := '(' (Connection (',' Connection)*)? ')' ;
-
-Connection := IDENT (':=' | '=>') Expression ; // => is meant specifically for builtin component outputs that opt into it and it means create a separate net (allowing fo
-
-Path := IDENT ('.' IDENT)*;
-
-Direction := 'in' | 'out' | 'inout' ;
-
-SynthType := BaseSynthesizableType
-           |  SynthType VectorDeclaration?
-           |  '[' SynthType ';' Expression ']' // Go for rust style array declarations
-           ;
-
-BaseSynthesizableType := 'bit' ; // Only support the bit type for synthesis now, later will come 'signed' and 'unsigned' which will also be able to be used for indexing into stuff
-
-BaseType := 'number'
-         |  'range'
-         |  BaseSynthesizableType
-         ;
-
-Type := BaseType
-     |  Type VectorDeclaration?
-     |  '[' Type ';' Expression ']'
-     ;
-
-VectorDeclaration := '[' Expression ']' ; // We will actually support reversed ranges and what not, and maybe we should support syntactic sugar such that x[8] resolves to [7:0] automatically
-
-Process := IDENT ':' process '(' Expression? ')' '{' UnconditionalProcessStatement* '}' ; // Only one expression can be used for a processes sensitivity
-
-
-UnconditionalProcessStatement := ProcessStatement
-                              |  RegisterDeclaration // Registers must be declared at the top level
-                              |  RoutingStatement    // Routing to outside the process cannot happen conditionally (maybe we will change this, and do some sort of relay like thing eventually)
-                              ; 
-
-RegisterDeclaration := 'reg' IDENT ':' SynthType ';' // Only allow synthesizable types for registers
-                    |  'reg' IDENT '<-' Expression ';'
-                    ;
-
-ProcessStatement := VariableDeclaration
-                 | ConstantStatement
-                 | RegisterAssignment
-                 | VariableAssignment
-                 | IfStatement
-                 | MatchStatement
-                 | ForLoop
-                 | Block
-                 | ';'
-                 ;
-
-VariableDeclaration := 'var' IDENT ':' SynthType ';' // Assumed to be all 'x' at this point
-                    |  'var' IDENT '=' Expression ';'
-                    ;
-                    
-RegisterAssignment := Expression '<-' Expression ';'
-
-VariableAssignment := Expression '=' Expression ';
-
-IfStatement := 'if' Expression Block ('else' 'if' Expression Block)* ('else' Block);
-
-MatchStatement := 'match' Expression '{' MatchArm* '}'
-
-MatchArm := Expression (',' Expression)* '=>' Block
-         |  'default' '=>' Block
-         ;
-
-ForLoop := 'for' IDENT 'in' Expression Block;
-
-Block := '{' ProcessStatement* '}';
-```
+Also, for the moment, array folding is restricted to what does not touch the public interface of a module.

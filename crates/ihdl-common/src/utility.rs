@@ -1,4 +1,15 @@
-﻿#[macro_export]
+﻿use crate::ast::{BaseSynthTy, Expression, SynthType, VectorTypeData};
+
+// Now lets add some decent utilities
+pub fn of_width(size: u16) -> SynthType {
+    if size > 1 {
+        VectorTypeData::new(BaseSynthTy::Bit, Expression::range(size - 1, 0)).into()
+    } else {
+        BaseSynthTy::Bit.into()
+    }
+}
+
+#[macro_export]
 macro_rules! expression {
     ($interner:expr; $v:ident) => {
         $interner.intern(stringify!($v))
@@ -24,6 +35,40 @@ macro_rules! expression {
         );
     };
 }
+
+#[macro_export]
+macro_rules! connection {
+    ($interner:expr; $conn:ident = $($rhs:tt)+) => {
+        $crate::ast::ConnectionData::new(
+                $crate::ast::ConnectionType::SingleNet,
+                $interner.intern(stringify!($conn)),
+                $crate::expression!($interner; $($rhs)+),
+            )
+    };
+
+    ($interner:expr; $conn:ident => $($rhs:tt)+) => {
+        $crate::ast::ConnectionData::new(
+                $crate::ast::ConnectionType::MultiNet,
+                $interner.intern(stringify!($conn)),
+                $crate::expression!($interner; $($rhs)+),
+        )
+    };
+}
+
+#[macro_export]
+macro_rules! attribute_set {
+    ($interner:expr; $($v:ident$($($arg:expr),+ $(,)?)?),* $(,)?) => {
+        vec![
+            $(
+                $crate::ast::AttributeData {
+                    name: $interner.intern(stringify!($v)).into(),
+                    args: vec![$($($arg.into()),*)?],
+                }.into(),
+            )*
+        ]
+    };
+}
+
 #[macro_export]
 macro_rules! entity {
     (
@@ -59,7 +104,8 @@ macro_rules! entity {
 
     // We hit a comma
     (@accum $interner:expr, $result:ident, $conn:ident, $sep:tt, [$($rhs:tt)+], , $($rest:tt)*) => {
-        $crate::entity!(@connection $interner, $result, $conn, $sep, $($rhs)+);
+        // $crate::entity!(@connection $interner, $result, $conn, $sep, $($rhs)+);
+        $result.add_connection($crate::connection!($interner; $conn $sep $($rhs)+));
         // Go back to the start accumulating stuff case
         $crate::entity!(@add_conns $interner, $result, $($rest)*);
     };
@@ -67,7 +113,7 @@ macro_rules! entity {
     // We hit the end of input
     (@accum $interner:expr, $result:ident, $conn:ident, $sep:tt, [$($rhs:tt)+] $(,)?) => {
         // Just add a connection
-        $crate::entity!(@connection $interner, $result, $conn, $sep, $($rhs)+);
+        $result.add_connection($crate::connection!($interner; $conn $sep $($rhs)+));
     };
 
     // We hit a regular $tt, push t into the accumulator
@@ -75,23 +121,6 @@ macro_rules! entity {
         $crate::entity!(@accum $interner, $result, $conn, $sep, [$($acc)* $next /* accumulator */], $($rest)*);
     };
 
-    (@connection $interner:expr, $result:ident, $conn:ident, =, $($rhs:tt)+) => {
-        $result.add_connection($crate::ast::ConnectionData::new(
-                $crate::ast::ConnectionType::SingleNet,
-                $interner.intern(stringify!($conn)),
-                $crate::expression!($interner; $($rhs)+),
-            )
-        );
-    };
-
-    (@connection $interner:expr, $result:ident, $conn:ident, =>, $($rhs:tt)+) => {
-        $result.add_connection($crate::ast::ConnectionData::new(
-                $crate::ast::ConnectionType::MultiNet,
-                $interner.intern(stringify!($conn)),
-                $crate::expression!($interner; $($rhs)+),
-            )
-        );
-    };
 }
 
 #[macro_export]
@@ -100,42 +129,42 @@ macro_rules! port {
         $crate::ast::PortStatementData::new(
             $crate::ast::PortDir::In,
             $interner.intern(stringify!($name)),
-            of_width($width)
+            $crate::utility::of_width($width)
         )
     };
     ($interner:expr; out $name:ident : $width:expr) => {
         $crate::ast::PortStatementData::new(
             $crate::ast::PortDir::Out,
             $interner.intern(stringify!($name)),
-            of_width($width)
+            $crate::utility::of_width($width)
         )
     };
     ($interner:expr; inout $name:ident : $width:expr) => {
         $crate::ast::PortStatementData::new(
             $crate::ast::PortDir::Inout,
             $interner.intern(stringify!($name)),
-            of_width($width)
+            $crate::utility::of_width($width)
         )
     };
     ($interner:expr; in($($name:tt)*): $width:expr) => {
         $crate::ast::PortStatementData::new(
             $crate::ast::PortDir::In,
             $interner.intern(&format!($($name)*)),
-            of_width($width)
+            $crate::utility::of_width($width)
         )
     };
     ($interner:expr; out($($name:tt)*): $width:expr) => {
         $crate::ast::PortStatementData::new(
             $crate::ast::PortDir::Out,
             $interner.intern(&format!($($name)*)),
-            of_width($width)
+            $crate::utility::of_width($width)
         )
     };
     ($interner:expr; inout($($name:tt)*): $width:expr) => {
         $crate::ast::PortStatementData::new(
             $crate::ast::PortDir::Inout,
             $interner.intern(&format!($($name)*)),
-            of_width($width)
+            $crate::utility::of_width($width)
         )
     };
 }
@@ -145,13 +174,13 @@ macro_rules! signal {
     ($interner:expr; $name:ident : $width:expr) => {
         $crate::ast::SignalDeclarationData::new(
             $interner.intern(stringify!($name)),
-            of_width($width)
+            $crate::utility::of_width($width)
         )
     };
     ($interner:expr; ($($name:tt)*): $width:expr) => {
         $crate::ast::SignalDeclarationData::new(
             $interner.intern(&format!($($name)*)),
-            of_width($width)
+            $crate::utility::of_width($width)
         )
     };
 }
@@ -225,6 +254,11 @@ macro_rules! add {
 
     (@stmt $module:expr, $interner:expr, let $name:ident = $v:expr; $($rest:tt)*) => {
         let $name = $v;
+        add!(@stmt $module, $interner, $($rest)*);
+    };
+
+    (@stmt $module:expr, $interner:expr, #[$($attrs:tt)*] $ty:ident($($args:tt)*) ; $($rest:tt)*) => {
+        $module.add_with_attrs($crate::$ty!($interner; $($args)*), $crate::attribute_set!($interner; $($attrs)*));
         add!(@stmt $module, $interner, $($rest)*);
     };
 

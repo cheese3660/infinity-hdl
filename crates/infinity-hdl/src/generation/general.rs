@@ -1,11 +1,7 @@
-﻿use crate::{
-    generation::{Generator, of_width},
-    module::GeneratedModule,
-};
+﻿use crate::{generation::Generator, module::GeneratedModule, project::Project};
 use ihdl_common::{
     add,
-    ast::{Expression, ModDecData},
-    parser::Interner
+    ast::{Expression, ModDecData}
 };
 
 #[derive(Debug, Default, Clone, Copy)]
@@ -17,17 +13,18 @@ impl Generator for RegisterGenerator {
     fn generate(
         &mut self,
         (size, og_data, gated): Self::Args,
-        interner: &mut Interner
+        project: &mut Project
     ) -> GeneratedModule {
-        let name = interner.intern(&format!(
+        let name = project.intern(&format!(
             "__Generated.General.Register{}{size}_{og_data}",
             if gated { "Gated" } else { "Ungated" }
         ));
         let mut module = ModDecData::new(name);
 
-        add!((module, interner):
+        add!((module, project):
             import("MHG.DLatch" as DLatch);
             port(in DIn : size);
+            #[multinet]
             port(out DOut : size);
             port(in Clock : 1);
             if (gated) {
@@ -62,16 +59,16 @@ impl Generator for RegisterGenerator {
 }
 
 #[derive(Debug, Default, Clone, Copy)]
-pub struct BufferGenerator;
-impl Generator for BufferGenerator {
+pub struct FastBufferGenerator;
+impl Generator for FastBufferGenerator {
     type Args = u16;
 
-    fn generate(&mut self, width: Self::Args, interner: &mut Interner) -> GeneratedModule {
-        let name = interner.intern(&format!("__Generated.General.Buffer{width}",));
+    fn generate(&mut self, width: Self::Args, project: &mut Project) -> GeneratedModule {
+        let name = project.intern(&format!("__Generated.General.FastBuffer{width}",));
 
         let mut module = ModDecData::new(name);
 
-        add!((module, interner):
+        add!((module, project):
             import("MHG.FastBuffer" as FastBuffer);
             port(in In : width);
             port(out Out : width);
@@ -92,18 +89,48 @@ impl Generator for BufferGenerator {
 }
 
 #[derive(Debug, Default, Clone, Copy)]
+pub struct BufferGenerator;
+impl Generator for BufferGenerator {
+    type Args = u16;
+
+    fn generate(&mut self, width: Self::Args, project: &mut Project) -> GeneratedModule {
+        let name = project.intern(&format!("__Generated.General.Buffer{width}",));
+
+        let mut module = ModDecData::new(name);
+
+        add!((module, project):
+            import("MHG.Buffer" as Buffer);
+            port(in In : width);
+            port(out Out : width);
+            repeat i (width) times {
+                entity(
+                    ("B{i}"): Buffer(
+                        In = In,
+                        Out = Out
+                    )
+                )
+            }
+        );
+
+        GeneratedModule {
+            generated_definition: Box::new(module.into())
+        }
+    }
+}
+
+#[derive(Debug, Default, Clone, Copy)]
 pub struct RelayGenerator;
 
 impl Generator for RelayGenerator {
     type Args = u16;
 
-    fn generate(&mut self, (width): Self::Args, interner: &mut Interner) -> GeneratedModule {
+    fn generate(&mut self, (width): Self::Args, project: &mut Project) -> GeneratedModule {
         // We aren't generating "buffered" anymore, for buffering we already have the buffer
         // component!
-        let name = interner.intern(&format!("__Generated.General.Relay{width}",));
+        let name = project.intern(&format!("__Generated.General.Relay{width}",));
         let mut module = ModDecData::new(name);
 
-        add!((module, interner):
+        add!((module, project):
             import("MHG.Relay" as Relay);
             port(inout A : width);
             port(inout B : width);
@@ -137,11 +164,11 @@ pub struct PlexerGenerator;
 // that both sides take the same amount of time
 impl Generator for PlexerGenerator {
     type Args = (u16);
-    fn generate(&mut self, width: Self::Args, interner: &mut Interner) -> GeneratedModule {
-        let name = interner.intern(&format!("__Generated.General.Plexer{width}",));
+    fn generate(&mut self, width: Self::Args, project: &mut Project) -> GeneratedModule {
+        let name = project.intern(&format!("__Generated.General.Plexer{width}",));
         let mut module = ModDecData::new(name);
 
-        add!((module, interner):
+        add!((module, project):
             import("MHG.Relay" as Relay);
             import("MHG.Buffer" as Buffer);
             import("MHG.Inverter" as Inverter);
@@ -187,30 +214,31 @@ impl Generator for PlexerGenerator {
 // So now we need And and ComputedAnd -- the purpose of computed and is mostly to only let certain
 // signals through
 #[derive(Debug, Clone, Copy, Default)]
-pub struct And;
+pub struct AndGenerator;
 
-impl Generator for And {
+impl Generator for AndGenerator {
     type Args = (u16, u16);
 
     fn generate(
         &mut self,
         (width, input_count): Self::Args,
-        interner: &mut Interner
+        project: &mut Project
     ) -> GeneratedModule {
-        let name = interner.intern(&format!("__Generated.General.And{width}x{input_count}",));
+        let name = project.intern(&format!("__Generated.General.And{width}x{input_count}",));
         let mut module = ModDecData::new(name);
-        add!((module, interner):
+        add!((module, project):
             import("MHG.AndGate" as AndGate);
             repeat i (input_count) times {
-                port(in("In{i}") : width);
+                port(in("{}", char::from_u32('A' as u32 + i as u32).unwrap()) : width);
             }
+            #[multinet]
             port(out Out : width);
             repeat i (width) times {
                 entity(
                     ("And{i}"): AndGate<InputCount = (input_count)>(
                         In = (
                             (0..input_count)
-                                .map(|j| Expression::index(interner.intern(&format!("In{j}")), i))
+                                .map(|j| Expression::index(project.intern(&format!("{}", char::from_u32('A' as u32 + j as u32).unwrap())), i))
                                 .reduce(Expression::concat)
                                 .unwrap()
                         ),
@@ -226,71 +254,22 @@ impl Generator for And {
     }
 }
 
-// Computed and is going to be a no go for an optimization for now -- because a lot of it could
-// actually be optimized away by tracking the values through to the end
-// #[derive(Debug, Clone, Copy, Default)]
-// pub struct ComputedAnd {
-// count: usize
-// }
-//
-// impl Generator for ComputedAnd {
-// type Args = (u16, BitString, bool);
-//
-// The computed and specifically has a "buffered" command because it is only hear that the
-// amount of parts would be known
-// fn generate(
-// &mut self,
-// (width, value, buffered): Self::Args,
-// interner: &mut Interner
-// ) -> GeneratedModule {
-// let name = interner.intern(&format!("__Generated.General.ComputedAnd{}", self.count));
-// self.count += 1;
-// let mut module = ModDecData::new(name);
-//
-// add!((module, interner):
-// if (buffered) {
-// import("MHG.FastBuffer" as FastBuffer);
-// }
-// port(in In : width);
-// port(out Out : width);
-// repeat i (width) times {
-// For the purposes of this, we are treating 'don't cares' as 0s
-// if (let Some(v) = value.at(i as usize)) {
-// if (buffered) {
-// route(Out[i] = In[i])
-// } else {
-// entity(
-// ("B{i}"): FastBuffer(
-// In = In[i],
-// Out = Out[i],
-// )
-// )
-// }
-// }
-// }
-// );
-//
-// GeneratedModule {
-// generated_definition: Box::new(module.into())
-// }
-// }
-// }
-
 #[derive(Debug, Clone, Copy, Default)]
-pub struct Or;
-impl Generator for Or {
+pub struct OrGenerator;
+impl Generator for OrGenerator {
     type Args = u16;
 
     // TODO: Evaluate whether or not we should be doing zero tick ors by default, but that sounds
     // instead like it should be done via buffers in generation
-    fn generate(&mut self, width: Self::Args, interner: &mut Interner) -> GeneratedModule {
-        let name = interner.intern(&format!("__Generated.General.Or{width}"));
+    fn generate(&mut self, width: Self::Args, project: &mut Project) -> GeneratedModule {
+        let name = project.intern(&format!("__Generated.General.Or{width}"));
         let mut module = ModDecData::new(name);
 
-        add!((module, interner):
+        add!((module, project):
             import("MHG.Buffer" as Buffer);
             port(in A : width);
             port(in B : width);
+            #[multinet]
             port(out Out : width);
             repeat i (width) times {
                 entity(("A{i}"): Buffer(In = A[i], Out = Out));
@@ -305,16 +284,17 @@ impl Generator for Or {
 }
 
 #[derive(Debug, Clone, Copy, Default)]
-pub struct Xor;
-impl Generator for Xor {
+pub struct XorGenerator;
+impl Generator for XorGenerator {
     type Args = u16;
-    fn generate(&mut self, width: Self::Args, interner: &mut Interner) -> GeneratedModule {
-        let name = interner.intern(&format!("__Generated.General.Xor{width}"));
+    fn generate(&mut self, width: Self::Args, project: &mut Project) -> GeneratedModule {
+        let name = project.intern(&format!("__Generated.General.Xor{width}"));
         let mut module = ModDecData::new(name);
-        add!((module, interner):
+        add!((module, project):
             import("MHG.XorGate" as XorGate);
             port(in A : width);
             port(in B : width);
+            #[multinet]
             port(out Out : width);
             repeat i (width) times {
                 entity(("X{i}"): XorGate(A = A[i], B = B[i], Out = Out[i]));
@@ -328,15 +308,16 @@ impl Generator for Xor {
 }
 
 #[derive(Debug, Clone, Copy, Default)]
-pub struct Not;
-impl Generator for Not {
+pub struct NotGenerator;
+impl Generator for NotGenerator {
     type Args = u16;
-    fn generate(&mut self, width: Self::Args, interner: &mut Interner) -> GeneratedModule {
-        let name = interner.intern(&format!("__Generated.General.Not{width}"));
+    fn generate(&mut self, width: Self::Args, project: &mut Project) -> GeneratedModule {
+        let name = project.intern(&format!("__Generated.General.Not{width}"));
         let mut module = ModDecData::new(name);
-        add!((module, interner):
+        add!((module, project):
             import("MHG.Inverter" as Inverter);
             port(in In : width);
+            #[multinet]
             port(out Out : width);
             repeat i (width) times {
                 entity(("I{i}"): Inverter(In = In[i], Out = Out[i]))
@@ -350,17 +331,18 @@ impl Generator for Not {
 }
 
 #[derive(Debug, Clone, Copy, Default)]
-pub struct Equate;
-impl Generator for Equate {
+pub struct EquateGenerator;
+impl Generator for EquateGenerator {
     type Args = u16;
-    fn generate(&mut self, width: Self::Args, interner: &mut Interner) -> GeneratedModule {
-        let name = interner.intern(&format!("__Generated.General.Equate{width}"));
+    fn generate(&mut self, width: Self::Args, project: &mut Project) -> GeneratedModule {
+        let name = project.intern(&format!("__Generated.General.NotEquate{width}"));
         let mut module = ModDecData::new(name);
-        add!((module, interner):
+        add!((module, project):
             import("MHG.Inverter" as Inverter);
             import("MHG.XorGate" as XorGate);
             port(in A : width);
             port(in B : width);
+            #[multinet]
             port(out Out : 1);
             signal(Difference : 1);
             repeat i (width) times {
@@ -376,18 +358,19 @@ impl Generator for Equate {
 }
 
 #[derive(Debug, Clone, Copy, Default)]
-pub struct NotEquate;
+pub struct NotEquateGenerator;
 
-impl Generator for NotEquate {
+impl Generator for NotEquateGenerator {
     type Args = u16;
 
-    fn generate(&mut self, width: Self::Args, interner: &mut Interner) -> GeneratedModule {
-        let name = interner.intern(&format!("__Generated.General.Equate{width}"));
+    fn generate(&mut self, width: Self::Args, project: &mut Project) -> GeneratedModule {
+        let name = project.intern(&format!("__Generated.General.Equate{width}"));
         let mut module = ModDecData::new(name);
-        add!((module, interner):
+        add!((module, project):
             import("MHG.XorGate" as XorGate);
             port(in A : width);
             port(in B : width);
+            #[multinet]
             port(out Out : 1);
             repeat i (width) times {
                 entity(("X{i}"): XorGate(A = A[i], B = B[i], Out = Out));

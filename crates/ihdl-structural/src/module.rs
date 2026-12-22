@@ -31,10 +31,10 @@ pub enum Module<C: BaseWorld> {
 
 pub enum PortLocation {
     Auto,
-    Left(Option<u16>),
-    Right(Option<u16>),
-    Top(Option<u16>),
-    Bottom(Option<u16>)
+    Left(Option<i32>),
+    Right(Option<i32>),
+    Top(Option<i32>),
+    Bottom(Option<i32>)
 }
 
 pub struct StructuralPort {

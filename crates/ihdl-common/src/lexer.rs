@@ -84,6 +84,8 @@ pub enum TokenData<'src> {
     Process,
     #[token("not")]
     Not,
+    #[token("buffer")]
+    Buffer,
     #[token("and")]
     And,
     #[token("or")]
@@ -135,7 +137,15 @@ pub enum TokenData<'src> {
     #[token(">")]
     RTrig,
     #[token("*")]
-    NoConnection,
+    Star,
+    #[token("+")]
+    Plus,
+    #[token("-")]
+    Minus,
+    #[token("/")]
+    Slash,
+    #[token("%")]
+    Percent,
     #[token("..")]
     Concat,
     #[token("||")]
@@ -194,7 +204,7 @@ impl<'src> fmt::Display for TokenData<'src> {
             TokenData::RParen => write!(f, ")"),
             TokenData::LTrig => write!(f, "<"),
             TokenData::RTrig => write!(f, ">"),
-            TokenData::NoConnection => write!(f, "*"),
+            TokenData::Star => write!(f, "*"),
             TokenData::Concat => write!(f, ".."),
             TokenData::Alias => write!(f, "||"),
             TokenData::Comma => write!(f, ","),
@@ -225,7 +235,12 @@ impl<'src> fmt::Display for TokenData<'src> {
             TokenData::RBrace => write!(f, "}}"),
             TokenData::Equate => write!(f, "=="),
             TokenData::NotEquate => write!(f, "!="),
-            TokenData::Hash => write!(f, "#")
+            TokenData::Hash => write!(f, "#"),
+            TokenData::Plus => write!(f, "+"),
+            TokenData::Minus => write!(f, "-"),
+            TokenData::Slash => write!(f, "/"),
+            TokenData::Percent => write!(f, "%"),
+            TokenData::Buffer => write!(f, "buffer")
         }
     }
 }

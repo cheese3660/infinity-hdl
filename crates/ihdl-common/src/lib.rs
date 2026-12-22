@@ -17,7 +17,7 @@ use std::{
     fmt::{Debug, Display, Formatter},
     fs,
     io,
-    ops::{Deref, Range},
+    ops::{Deref, DerefMut, Range},
     rc::Rc
 };
 
@@ -123,10 +123,52 @@ impl Coordinate {
             .with_message(message.into())
     }
 
+    pub fn create_warning(
+        &self,
+        message: impl Into<String>,
+        addendums: impl IntoIterator<Item = Label<Coordinate>>
+    ) -> Report<Coordinate> {
+        let mut builder = self.start_warning(message);
+        for item in addendums.into_iter() {
+            builder = builder.with_label(item);
+        }
+        builder.finish()
+    }
+    pub fn start_warning(&self, message: impl Into<String>) -> ReportBuilder<Coordinate> {
+        Report::build(ReportKind::Warning, self.clone())
+            .with_config(Config::new().with_index_type(IndexType::Byte))
+            .with_message(message.into())
+    }
+
+    pub fn create_note(
+        &self,
+        message: impl Into<String>,
+        addendums: impl IntoIterator<Item = Label<Coordinate>>
+    ) -> Report<Coordinate> {
+        let mut builder = self.start_note(message);
+        for item in addendums.into_iter() {
+            builder = builder.with_label(item);
+        }
+        builder.finish()
+    }
+
+    pub fn start_note(&self, message: impl Into<String>) -> ReportBuilder<Coordinate> {
+        Report::build(ReportKind::Advice, self.clone())
+            .with_config(Config::new().with_index_type(IndexType::Byte))
+            .with_message(message.into())
+    }
+
     pub fn error_addendum(&self, message: impl Into<String>, order: i32) -> Label<Coordinate> {
         Label::new(self.clone())
             .with_message(message.into())
             .with_color(Color::Red)
+            .with_order(order)
+    }
+
+    pub fn warn_addendum(&self, message: impl Into<String>, order: i32) -> Label<Coordinate> {
+        Label::new(self.clone())
+            .with_message(message.into())
+            .with_color(Color::Yellow)
             .with_order(order)
     }
 
@@ -173,6 +215,98 @@ macro_rules! get_error {
 
     (@item $idx:expr, $c:expr, error, $($args:tt)+) => {
         $crate::Coordinate::error_addendum($c, ::std::format!($($args)+), $idx)
+    };
+
+    (@item $idx:expr, $c:expr, warn, $($args:tt)+) => {
+        $crate::Coordinate::warn_addendum($c, ::std::format!($($args)+), $idx)
+    };
+
+    (@item $idx:expr, $c:expr, note, $($args:tt)+) => {
+        $crate::Coordinate::note_addendum($c, ::std::format!($($args)+), $idx)
+    };
+}
+#[macro_export]
+macro_rules! get_warning {
+    (
+        $c:expr => $message:literal
+        $(, $($c2:expr => $kind:ident($($args2:tt)+)),+ $(,)?)?
+    ) => {
+        $crate::get_error!(
+            $c => ($message)
+            $(, $($c2 => $kind($($args2)+)),+)?
+        )
+    };
+
+    (
+        $c:expr => ($($args:tt)+)
+        $(, $($c2:expr => $kind:ident($($args2:tt)+)),+ $(,)?)?
+    ) => {{
+        let mut idx = 0i32;
+        $crate::Coordinate::create_warning(
+            &($c),
+            ::std::format!($($args)+),
+            [$(
+                $(
+                    {
+                        let current = idx;
+                        idx += 1;
+                        $crate::get_error!(@item current, &($c2), $kind, $($args2)+)
+                    }
+                ),+
+            )?],
+        )
+    }};
+
+    (@item $idx:expr, $c:expr, error, $($args:tt)+) => {
+        $crate::Coordinate::error_addendum($c, ::std::format!($($args)+), $idx)
+    };
+
+    (@item $idx:expr, $c:expr, warn, $($args:tt)+) => {
+        $crate::Coordinate::warn_addendum($c, ::std::format!($($args)+), $idx)
+    };
+
+    (@item $idx:expr, $c:expr, note, $($args:tt)+) => {
+        $crate::Coordinate::note_addendum($c, ::std::format!($($args)+), $idx)
+    };
+}
+#[macro_export]
+macro_rules! get_note {
+    (
+        $c:expr => $message:literal
+        $(, $($c2:expr => $kind:ident($($args2:tt)+)),+ $(,)?)?
+    ) => {
+        $crate::get_error!(
+            $c => ($message)
+            $(, $($c2 => $kind($($args2)+)),+)?
+        )
+    };
+
+    (
+        $c:expr => ($($args:tt)+)
+        $(, $($c2:expr => $kind:ident($($args2:tt)+)),+ $(,)?)?
+    ) => {{
+        let mut idx = 0i32;
+        $crate::Coordinate::create_note(
+            &($c),
+            ::std::format!($($args)+),
+            [$(
+                $(
+                    {
+                        let current = idx;
+                        idx += 1;
+                        $crate::get_error!(@item current, &($c2), $kind, $($args2)+)
+                    }
+                ),+
+            )?],
+        )
+    }};
+
+    (@item $idx:expr, $c:expr, error, $($args:tt)+) => {
+        $crate::Coordinate::error_addendum($c, ::std::format!($($args)+), $idx)
+    };
+
+    (@item $idx:expr, $c:expr, warn, $($args:tt)+) => {
+        $crate::Coordinate::warn_addendum($c, ::std::format!($($args)+), $idx)
     };
 
     (@item $idx:expr, $c:expr, note, $($args:tt)+) => {
@@ -240,6 +374,12 @@ impl<T> Deref for Located<T> {
     }
 }
 
+impl<T> DerefMut for Located<T> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.value
+    }
+}
+
 pub trait Synthetic: Sized {
     fn synth(self) -> Located<Self> {
         Located::new(Coordinate::default(), self)
@@ -252,6 +392,7 @@ pub trait Synthetic: Sized {
 
 impl<T> Synthetic for T {}
 
+#[derive(Clone)]
 pub struct HybridCache {
     files: HashMap<Rc<str>, Source<String>>
 }
@@ -292,7 +433,7 @@ impl Cache<Rc<str>> for HybridCache {
     }
 }
 
-#[derive(Clone, Hash, PartialEq, Eq, Debug)]
+#[derive(Clone, Hash, PartialEq, Eq, Debug, Default)]
 pub struct BitString {
     pub bits: SmallBitVec,
     pub dont_care: SmallBitVec
@@ -374,6 +515,108 @@ impl BitString {
         let bits = SmallBitVec::from_elem(len, false);
         let dont_care = SmallBitVec::from_elem(len, true);
         Self { bits, dont_care }
+    }
+
+    pub fn index(&self, from: IhdlNumber, downto: IhdlNumber) -> Self {
+        // Lsb is at 0
+        let reverse = downto > from;
+        let (downto, from) = if reverse {
+            (from as usize, downto as usize)
+        } else {
+            (downto as usize, from as usize)
+        };
+        let width = (from - downto) + 1;
+        let mut dont_care = SmallBitVec::from_elem(width, true);
+        let mut bits = SmallBitVec::from_elem(width, false);
+        for i in downto..=from {
+            if i < self.len() {
+                dont_care.set(i - (downto), self.dont_care[i]);
+                bits.set(i - (downto), self.bits[i]);
+            }
+        }
+        if reverse {
+            dont_care = dont_care.iter().rev().collect();
+            bits = bits.iter().rev().collect();
+        }
+        Self { bits, dont_care }
+    }
+
+    pub fn concat(&self, other: &BitString) -> Self {
+        Self {
+            bits: other.bits.iter().chain(self.bits.iter()).collect(),
+            dont_care: other
+                .dont_care
+                .iter()
+                .chain(self.dont_care.iter())
+                .collect()
+        }
+    }
+
+    pub fn and(&self, other: &BitString) -> Self {
+        Self {
+            bits: self
+                .bits
+                .iter()
+                .zip(other.bits.iter())
+                .map(|(x, y)| x & y)
+                .collect(),
+            dont_care: self
+                .bits
+                .iter()
+                .zip(other.bits.iter())
+                .map(|(x, y)| x | y)
+                .collect()
+        }
+    }
+    pub fn or(&self, other: &BitString) -> Self {
+        Self {
+            bits: self
+                .bits
+                .iter()
+                .zip(other.bits.iter())
+                .map(|(x, y)| x | y)
+                .collect(),
+            dont_care: self
+                .bits
+                .iter()
+                .zip(other.bits.iter())
+                .map(|(x, y)| x | y)
+                .collect()
+        }
+    }
+    pub fn xor(&self, other: &BitString) -> Self {
+        Self {
+            bits: self
+                .bits
+                .iter()
+                .zip(other.bits.iter())
+                .map(|(x, y)| x ^ y)
+                .collect(),
+            dont_care: self
+                .bits
+                .iter()
+                .zip(other.bits.iter())
+                .map(|(x, y)| x | y)
+                .collect()
+        }
+    }
+
+    pub fn equal(&self, other: &BitString) -> bool {
+        self.bits
+            .iter()
+            .zip(
+                self.dont_care
+                    .iter()
+                    .zip(other.bits.iter().zip(other.dont_care.iter()))
+            )
+            .all(|(lb, (ld, (rb, (rd))))| (ld || rd) || (lb == rb))
+    }
+
+    pub fn not(&self) -> Self {
+        Self {
+            bits: self.bits.iter().map(|x| !x).collect(),
+            dont_care: self.dont_care.clone()
+        }
     }
 }
 

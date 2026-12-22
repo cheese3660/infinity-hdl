@@ -3,18 +3,19 @@
 // way we did structural IHDL
 use crate::{Coordinate, IhdlNumber, Locatable, Located, Synthetic};
 use std::{
-    fmt::{Display, Formatter},
+    fmt::{Debug, Display, Formatter},
     ops::Deref,
     rc::Rc
 };
 // Very basic single member structs
 
-pub struct ModDecData<S = AttributedModuleStatement> {
+#[derive(Clone, Debug)]
+pub struct ModDecData<S: Clone + Debug = ModuleStatement> {
     pub module_path: ModulePath,
-    pub statements: Vec<S>
+    pub statements: Vec<Attributed<S>>
 }
 
-impl<S> ModDecData<S> {
+impl<S: Clone + Debug> ModDecData<S> {
     pub fn new(path: impl Into<ModulePath>) -> Self {
         Self {
             module_path: path.into(),
@@ -22,19 +23,25 @@ impl<S> ModDecData<S> {
         }
     }
 
-    pub fn add(&mut self, v: impl Into<S>) {
+    pub fn add(&mut self, v: impl Into<Attributed<S>>) {
         self.statements.push(v.into());
+    }
+    pub fn add_with_attrs(&mut self, v: impl Into<Attributed<S>>, attrs: Vec<Attribute>) {
+        let mut result = v.into();
+        result.attrs.extend(attrs);
+        self.statements.push(result);
     }
 }
 
 pub type ModuleDeclaration = Located<ModDecData>;
 
-impl<S> From<ModDecData<S>> for Located<ModDecData<S>> {
+impl<S: Clone + Debug> From<ModDecData<S>> for Located<ModDecData<S>> {
     fn from(data: ModDecData<S>) -> Self {
         data.synth()
     }
 }
 
+#[derive(Clone, Debug)]
 pub enum ModuleStatement {
     Error,
     ImportStatement(ImportStatement),
@@ -76,6 +83,7 @@ impl<T: Into<ModuleStatement>> From<T> for AttributedModuleStatement {
     }
 }
 
+#[derive(Clone, Debug)]
 pub struct ImportStatementData {
     pub import_path: ModulePath,
     pub name: Ident
@@ -110,6 +118,7 @@ impl From<ImportStatement> for ModuleStatement {
     }
 }
 
+#[derive(Clone, Debug)]
 pub struct PortStatementData {
     pub direction: PortDirection,
     pub name: Ident,
@@ -150,6 +159,7 @@ impl From<PortStatement> for ModuleStatement {
     }
 }
 
+#[derive(Clone, Debug)]
 pub struct SignalDeclarationData {
     pub name: Ident,
     pub ty: SynthType
@@ -184,6 +194,7 @@ impl From<SignalDeclaration> for ModuleStatement {
     }
 }
 
+#[derive(Clone, Debug)]
 pub struct SignalInitializationData {
     pub name: Ident,
     pub init: Expression
@@ -218,6 +229,7 @@ impl From<SignalInitialization> for ModuleStatement {
     }
 }
 
+#[derive(Clone, Debug)]
 pub struct RoutingData {
     pub left: Expression,
     pub right: Expression
@@ -252,6 +264,7 @@ impl From<RoutingStatement> for ModuleStatement {
     }
 }
 
+#[derive(Clone, Debug)]
 pub struct ConstantData {
     pub name: Ident,
     pub value: Expression
@@ -286,6 +299,7 @@ impl From<ConstantStatement> for ModuleStatement {
     }
 }
 
+#[derive(Clone, Debug)]
 pub enum Expression {
     Primary(Primary),
     Unary(Box<UnaryOp>),
@@ -308,6 +322,13 @@ impl Expression {
     pub fn not(a: impl Into<Expression>) -> UnaryOpData {
         UnaryOpData {
             op: UnaryOperation::Not,
+            expr: a.into()
+        }
+    }
+
+    pub fn buffer(a: impl Into<Expression>) -> UnaryOpData {
+        UnaryOpData {
+            op: UnaryOperation::Buffer,
             expr: a.into()
         }
     }
@@ -384,6 +405,46 @@ impl Expression {
         }
     }
 
+    pub fn add(lhs: impl Into<Expression>, rhs: impl Into<Expression>) -> BinaryOpData {
+        BinaryOpData {
+            op: BinaryOperation::Add,
+            left: lhs.into(),
+            right: rhs.into()
+        }
+    }
+
+    pub fn sub(lhs: impl Into<Expression>, rhs: impl Into<Expression>) -> BinaryOpData {
+        BinaryOpData {
+            op: BinaryOperation::Subtract,
+            left: lhs.into(),
+            right: rhs.into()
+        }
+    }
+
+    pub fn mul(lhs: impl Into<Expression>, rhs: impl Into<Expression>) -> BinaryOpData {
+        BinaryOpData {
+            op: BinaryOperation::Multiply,
+            left: lhs.into(),
+            right: rhs.into()
+        }
+    }
+
+    pub fn div(lhs: impl Into<Expression>, rhs: impl Into<Expression>) -> BinaryOpData {
+        BinaryOpData {
+            op: BinaryOperation::Divide,
+            left: lhs.into(),
+            right: rhs.into()
+        }
+    }
+
+    pub fn modulo(lhs: impl Into<Expression>, rhs: impl Into<Expression>) -> BinaryOpData {
+        BinaryOpData {
+            op: BinaryOperation::Modulo,
+            left: lhs.into(),
+            right: rhs.into()
+        }
+    }
+
     pub fn ternary(
         on_true: impl Into<Expression>,
         condition: impl Into<Expression>,
@@ -418,17 +479,20 @@ impl Locatable for Expression {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UnaryOperation {
-    Not
+    Not,
+    Buffer
 }
 
 impl UnaryOperation {
     pub const fn precedence(self) -> u16 {
         match self {
-            UnaryOperation::Not => 85
+            UnaryOperation::Not => 85,
+            UnaryOperation::Buffer => 85
         }
     }
 }
 
+#[derive(Clone, Debug)]
 pub struct UnaryOpData {
     pub op: UnaryOperation,
     pub expr: Expression
@@ -464,7 +528,12 @@ pub enum BinaryOperation {
     Xor,
     Equate,
     NotEquate,
-    Range
+    Range,
+    Add,
+    Subtract,
+    Multiply,
+    Divide,
+    Modulo
 }
 
 impl BinaryOperation {
@@ -475,11 +544,15 @@ impl BinaryOperation {
             BinaryOperation::Equate | BinaryOperation::NotEquate => 50,
             BinaryOperation::And => 40,
             BinaryOperation::Xor => 30,
-            BinaryOperation::Or | BinaryOperation::Alias => 20
+            BinaryOperation::Or => 28,
+            BinaryOperation::Add | BinaryOperation::Subtract => 25,
+            BinaryOperation::Multiply | BinaryOperation::Divide | BinaryOperation::Modulo => 23,
+            BinaryOperation::Alias => 20
         }
     }
 }
 
+#[derive(Clone, Debug)]
 pub struct BinaryOpData {
     pub op: BinaryOperation,
     pub left: Expression,
@@ -500,6 +573,7 @@ impl From<BinaryOp> for Expression {
     }
 }
 
+#[derive(Clone, Debug)]
 pub struct TernaryData {
     pub on_true: Expression,
     pub condition: Expression,
@@ -524,6 +598,7 @@ impl From<Ternary> for Expression {
     }
 }
 
+#[derive(Clone, Debug)]
 pub struct CastData {
     pub orig: Expression,
     pub to: GeneralType
@@ -545,6 +620,7 @@ impl From<Cast> for Expression {
     }
 }
 
+#[derive(Clone, Debug)]
 pub enum Primary {
     Identifier(Ident),
     Number(Number),
@@ -669,6 +745,7 @@ impl From<NoConnect> for Primary {
     }
 }
 
+#[derive(Clone, Debug)]
 pub struct EntityStatementData {
     pub name: Ident,
     pub template: Ident,
@@ -715,6 +792,7 @@ impl From<EntityStatement> for ModuleStatement {
     }
 }
 
+#[derive(Clone, Debug)]
 pub struct GenericParameterData {
     pub name: Ident,
     pub value: Expression
@@ -752,6 +830,7 @@ impl Display for ConnectionType {
     }
 }
 
+#[derive(Clone, Debug)]
 pub struct ConnectionData {
     pub ty: ConnectionType,
     pub name: Ident,
@@ -804,11 +883,22 @@ impl From<PortDir> for PortDirection {
     }
 }
 
+#[derive(Clone, Debug)]
 pub enum SynthType {
     Base(BaseSynthType),
     // Since vectors can only be one dimensional, push them down to the base
     Vector(VectorType<BaseSynthType>),
     Array(Box<ArrayType<SynthType>>)
+}
+
+impl Locatable for SynthType {
+    fn location(&self) -> Coordinate {
+        match self {
+            SynthType::Base(b) => b.coordinate.clone(),
+            SynthType::Vector(v) => v.coordinate.clone(),
+            SynthType::Array(a) => a.coordinate.clone()
+        }
+    }
 }
 
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
@@ -836,6 +926,7 @@ impl From<BaseSynthType> for SynthType {
     }
 }
 
+#[derive(Clone, Debug)]
 pub struct VectorTypeData<T> {
     pub base: T,
     pub bounds: Expression
@@ -870,6 +961,7 @@ impl From<VectorType<BaseSynthType>> for SynthType {
     }
 }
 
+#[derive(Clone, Debug)]
 pub struct ArrayTypeData<T> {
     pub base: T,
     pub length: Expression
@@ -904,6 +996,7 @@ impl From<ArrayType<SynthType>> for SynthType {
     }
 }
 
+#[derive(Clone, Debug)]
 pub enum GeneralType {
     Base(BaseType),
     Vector(VectorType<BaseType>),
@@ -967,6 +1060,7 @@ impl From<ArrayType<GeneralType>> for GeneralType {
     }
 }
 
+#[derive(Clone, Debug)]
 pub struct ProcessData {
     pub name: Ident,
     pub sensitivity: Option<Expression>,
@@ -1018,6 +1112,7 @@ impl From<Process> for ModuleStatement {
     }
 }
 
+#[derive(Clone, Debug)]
 pub enum UnconditionalProcessStatement {
     Routing(RoutingStatement),
     RegisterDeclaration(RegisterDeclaration),
@@ -1048,6 +1143,7 @@ impl From<RoutingStatement> for UnconditionalProcessStatement {
     }
 }
 
+#[derive(Clone, Debug)]
 pub struct RegisterDeclarationData {
     pub name: Ident,
     pub ty: SynthType
@@ -1082,6 +1178,7 @@ impl From<RegisterDeclarationData> for RegisterDeclaration {
     }
 }
 
+#[derive(Clone, Debug)]
 pub struct RegisterInitializationData {
     pub name: Ident,
     pub init: Expression
@@ -1116,6 +1213,7 @@ impl From<RegisterInitializationData> for RegisterInitialization {
     }
 }
 
+#[derive(Clone, Debug)]
 pub enum ProcessStatement {
     Error,
     VariableDeclaration(VariableDeclaration),
@@ -1159,6 +1257,7 @@ impl From<ConstantStatement> for ProcessStatement {
     }
 }
 
+#[derive(Clone, Debug)]
 pub struct VariableDeclarationData {
     pub name: Ident,
     pub ty: SynthType
@@ -1193,6 +1292,7 @@ impl From<VariableDeclarationData> for VariableDeclaration {
     }
 }
 
+#[derive(Clone, Debug)]
 pub struct VariableInitializationData {
     pub name: Ident,
     pub init: Expression
@@ -1227,6 +1327,7 @@ impl From<VariableInitializationData> for VariableInitialization {
     }
 }
 
+#[derive(Clone, Debug)]
 pub struct RegisterAssignmentData {
     pub left: Expression,
     pub right: Expression
@@ -1261,6 +1362,7 @@ impl From<RegisterAssignmentData> for RegisterAssignment {
     }
 }
 
+#[derive(Clone, Debug)]
 pub struct VariableAssignmentData {
     pub left: Expression,
     pub right: Expression
@@ -1295,6 +1397,7 @@ impl From<VariableAssignmentData> for VariableAssignment {
     }
 }
 
+#[derive(Clone, Debug)]
 pub struct IfStatementData {
     pub condition: Expression,
     pub then: Block,
@@ -1341,6 +1444,7 @@ impl From<IfStatementData> for IfStatement {
     }
 }
 
+#[derive(Clone, Debug)]
 pub struct MatchStatementData {
     pub condition: Expression,
     pub arms: Vec<MatchArm>
@@ -1379,6 +1483,7 @@ impl From<MatchStatementData> for MatchStatement {
     }
 }
 
+#[derive(Clone, Debug)]
 pub struct MatchArmData {
     pub conditions: Vec<Expression>,
     pub action: Block
@@ -1415,6 +1520,7 @@ impl From<MatchArmData> for MatchArm {
     }
 }
 
+#[derive(Clone, Debug)]
 pub struct ForLoopData {
     pub variable: Ident,
     pub range: Expression,
@@ -1499,6 +1605,7 @@ impl From<Block> for ProcessStatement {
     }
 }
 
+#[derive(Clone, Debug)]
 pub struct AttributeData {
     pub name: Ident,
     pub args: Vec<Expression>
@@ -1512,18 +1619,19 @@ impl From<AttributeData> for Attribute {
     }
 }
 
-pub struct Attributed<T> {
+#[derive(Clone, Debug)]
+pub struct Attributed<T: Clone + Debug> {
     pub original: T,
     pub attrs: Vec<Attribute>
 }
 
-impl<T> Attributed<T> {
+impl<T: Clone + Debug> Attributed<T> {
     pub fn add_attr(&mut self, attr: impl Into<Attribute>) {
         self.attrs.push(attr.into());
     }
 }
 
-impl<T> Deref for Attributed<T> {
+impl<T: Clone + Debug> Deref for Attributed<T> {
     type Target = T;
     fn deref(&self) -> &Self::Target {
         &self.original

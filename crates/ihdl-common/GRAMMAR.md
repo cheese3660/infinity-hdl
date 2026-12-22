@@ -123,6 +123,11 @@ PrattExpression := Primary
                 |  PrattExpression '[' Expression ']'          (* index, postfix *)
                 |  PrattExpression '..' PrattExpression         (* concat *)
                 |  PrattExpression '||' PrattExpression         (* alias *)
+                |  PrattExpression '+'  PrattExpression
+                |  PrattExpression '-'  PrattExpression
+                |  PrattExpression '*'  PrattExpression
+                |  PrattExpression '/'  PrattExpression
+                |  PrattExpression '%'  PrattExpression
                 |  PrattExpression 'and' PrattExpression
                 |  PrattExpression 'or'  PrattExpression
                 |  PrattExpression 'xor' PrattExpression

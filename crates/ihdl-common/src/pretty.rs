@@ -72,16 +72,20 @@ impl<T: PrettyPrint> PrettyPrint for Located<T> {
     }
 }
 
-impl<T: PrettyPrint> PrettyPrint for ModDecData<T> {
+impl<T: PrettyPrint + Clone + std::fmt::Debug> PrettyPrint for ModDecData<T> {
     fn to_doc<'a>(&self, alloc: &'a Arena<'a>) -> Doc<'a> {
-        let header = docs![alloc, "module ", self.module_path.to_doc(alloc), ";",];
+        let header = docs![alloc, "module ", self.module_path.to_doc(alloc), ";"];
 
         let stmts = alloc.intersperse(
             self.statements.iter().map(|s| s.to_doc(alloc)),
             alloc.hardline()
         );
 
-        docs![alloc, header, alloc.hardline(), stmts]
+        if self.statements.is_empty() {
+            header
+        } else {
+            docs![alloc, header, alloc.hardline(), stmts]
+        }
     }
 }
 
@@ -263,7 +267,8 @@ impl PrettyPrint for BitString {
 impl PrettyPrint for UnaryOpData {
     fn to_doc<'a>(&self, alloc: &'a Arena<'a>) -> Doc<'a> {
         let op = match self.op {
-            UnaryOperation::Not => "not "
+            UnaryOperation::Not => "not ",
+            UnaryOperation::Buffer => "buffer "
         };
         docs![
             alloc,
@@ -304,6 +309,11 @@ impl PrettyPrint for BinaryOpData {
                 BinaryOperation::Xor => "xor",
                 BinaryOperation::Equate => "==",
                 BinaryOperation::NotEquate => "!=",
+                BinaryOperation::Add => "+",
+                BinaryOperation::Subtract => "-",
+                BinaryOperation::Multiply => "*",
+                BinaryOperation::Divide => "/",
+                BinaryOperation::Modulo => "%",
                 BinaryOperation::Range | BinaryOperation::Index => unreachable!()
             };
             docs![
@@ -329,7 +339,7 @@ impl PrettyPrint for TernaryData {
             self.on_true.to_doc_with_prec(alloc, my_prec + 1),
             alloc.line(),
             "if ",
-            self.on_true.to_doc_with_prec(alloc, my_prec + 1),
+            self.condition.to_doc_with_prec(alloc, my_prec + 1),
         ];
 
         match &self.on_false {
@@ -530,15 +540,19 @@ impl PrettyPrint for ProcessData {
         };
         let body = alloc.intersperse(self.body.iter().map(|x| x.to_doc(alloc)), alloc.hardline());
 
-        docs![
-            alloc,
-            header,
-            alloc.hardline(),
-            "{",
-            docs![alloc, alloc.hardline(), body].nest(4),
-            alloc.hardline(),
-            "}",
-        ]
+        if self.body.is_empty() {
+            docs![alloc, header, alloc.hardline(), "{", alloc.hardline(), "}"]
+        } else {
+            docs![
+                alloc,
+                header,
+                alloc.hardline(),
+                "{",
+                docs![alloc, alloc.hardline(), body].nest(4),
+                alloc.hardline(),
+                "}",
+            ]
+        }
     }
 }
 
@@ -735,6 +749,10 @@ impl PrettyPrint for ForLoopData {
 
 impl PrettyPrint for Block {
     fn to_doc<'a>(&self, alloc: &'a Arena<'a>) -> Doc<'a> {
+        if self.is_empty() {
+            return docs![alloc, "{", alloc.hardline(), "}"];
+        }
+
         let children = alloc.intersperse(self.iter().map(|x| x.to_doc(alloc)), alloc.hardline());
         docs![
             alloc,
@@ -747,26 +765,27 @@ impl PrettyPrint for Block {
     }
 }
 
-impl<T: PrettyPrint> PrettyPrint for Attributed<T> {
+impl<T: PrettyPrint + Clone + std::fmt::Debug> PrettyPrint for Attributed<T> {
     fn to_doc<'a>(&self, alloc: &'a Arena<'a>) -> Doc<'a> {
-        let header = if self.attrs.len() > 0 {
+        if self.attrs.is_empty() {
+            return self.original.to_doc(alloc);
+        }
+
+        let header = docs![
+            alloc,
+            "#[",
             docs![
                 alloc,
-                "#[",
-                docs![
-                    alloc,
-                    alloc.line_(),
-                    alloc.intersperse(
-                        self.attrs.iter().map(|x| x.to_doc(alloc)),
-                        docs![alloc, ",", alloc.line()]
-                    )
-                ]
-                .nest(4)
+                alloc.line_(),
+                alloc.intersperse(
+                    self.attrs.iter().map(|x| x.to_doc(alloc)),
+                    docs![alloc, ",", alloc.line()]
+                )
             ]
-            .group()
-        } else {
-            alloc.nil()
-        };
+            .nest(4),
+            "]"
+        ]
+        .group();
         docs![alloc, header, alloc.hardline(), self.original.to_doc(alloc)]
     }
 }

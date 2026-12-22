@@ -71,7 +71,7 @@ impl<T: ToPTree> ToPTree for Located<T> {
     }
 }
 
-impl<T: ToPTree> ToPTree for ModDecData<T> {
+impl<T: ToPTree + Clone + std::fmt::Debug> ToPTree for ModDecData<T> {
     fn build_node(&self, builder: &mut TreeBuilder) {
         builder.begin_child("Module".to_string());
         builder.begin_child("Name".to_string());
@@ -234,7 +234,8 @@ impl ToPTree for BitString {
 impl ToPTree for UnaryOpData {
     fn build_node(&self, builder: &mut TreeBuilder) {
         builder.begin_child(match self.op {
-            UnaryOperation::Not => "Not".to_string()
+            UnaryOperation::Not => "Not".to_string(),
+            UnaryOperation::Buffer => "Buffer".to_string()
         });
         self.expr.build_node(builder);
         builder.end_child();
@@ -252,7 +253,12 @@ impl ToPTree for BinaryOpData {
             BinaryOperation::Xor => "Xor".to_string(),
             BinaryOperation::Equate => "Equate".to_string(),
             BinaryOperation::NotEquate => "NotEquate".to_string(),
-            BinaryOperation::Range => "Range".to_string()
+            BinaryOperation::Range => "Range".to_string(),
+            BinaryOperation::Add => "Add".to_string(),
+            BinaryOperation::Subtract => "Subtract".to_string(),
+            BinaryOperation::Multiply => "Multiply".to_string(),
+            BinaryOperation::Divide => "Divide".to_string(),
+            BinaryOperation::Modulo => "Modulo".to_string()
         });
         self.left.build_node(builder);
         self.right.build_node(builder);
@@ -577,7 +583,7 @@ impl ToPTree for ForLoopData {
     }
 }
 
-impl<T: ToPTree> ToPTree for Attributed<T> {
+impl<T: ToPTree + Clone + std::fmt::Debug> ToPTree for Attributed<T> {
     fn build_node(&self, builder: &mut TreeBuilder) {
         if self.attrs.len() > 0 {
             builder.begin_child("Attributed".to_string());

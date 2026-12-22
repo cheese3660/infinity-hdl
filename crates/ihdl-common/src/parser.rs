@@ -210,7 +210,7 @@ where
         ident_parser().map(Primary::Identifier),
         number_parser().map(Primary::Number),
         bitstring_parser().map(Primary::String),
-        just(TokenData::NoConnection)
+        just(TokenData::Star)
             .ignored()
             .spanned()
             .map(Primary::NoConnect)
@@ -277,6 +277,16 @@ where
                     )))
                 }
             ),
+            prefix(
+                UnaryOperation::Buffer.precedence(),
+                just(TokenData::Buffer).to(UnaryOperation::Buffer),
+                |op, rhs, extra: &mut ParserInput<I>| {
+                    Expression::Unary(Box::new(Located::new(
+                        extra.span(),
+                        UnaryOpData { op, expr: rhs }
+                    )))
+                }
+            ),
             infix(
                 left(BinaryOperation::Concatenate.precedence()),
                 just(TokenData::Concat).to(BinaryOperation::Concatenate),
@@ -315,6 +325,31 @@ where
             infix(
                 left(BinaryOperation::Range.precedence()),
                 just(TokenData::Colon).to(BinaryOperation::Range),
+                create_binary
+            ),
+            infix(
+                left(BinaryOperation::Add.precedence()),
+                just(TokenData::Plus).to(BinaryOperation::Add),
+                create_binary
+            ),
+            infix(
+                left(BinaryOperation::Subtract.precedence()),
+                just(TokenData::Minus).to(BinaryOperation::Subtract),
+                create_binary
+            ),
+            infix(
+                left(BinaryOperation::Multiply.precedence()),
+                just(TokenData::Star).to(BinaryOperation::Multiply),
+                create_binary
+            ),
+            infix(
+                left(BinaryOperation::Divide.precedence()),
+                just(TokenData::Slash).to(BinaryOperation::Divide),
+                create_binary
+            ),
+            infix(
+                left(BinaryOperation::Modulo.precedence()),
+                just(TokenData::Percent).to(BinaryOperation::Modulo),
                 create_binary
             ),
             postfix(
@@ -526,7 +561,7 @@ pub fn attributed_parser<'tokens, 'src: 'tokens, I, T>(
 ) -> impl Parser<'tokens, I, Attributed<T>, ParserExtra<'tokens, 'src>> + Clone
 where
     I: ValueInput<'tokens, Token = TokenData<'src>, Span = Coordinate>,
-    T: 'tokens
+    T: 'tokens + Clone + std::fmt::Debug
 {
     attributes_parser()
         .then(s)

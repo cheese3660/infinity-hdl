@@ -1,5 +1,5 @@
 ﻿use crate::{
-    module::Module,
+    module::{Module, PortLocation, StructuralPort},
     netlist::{GlobalNetId, GlobalNetMember, LocalNetMember, merge_nets},
     project::Project,
     world_builder::{BaseWorld, GridPlacement, WorldBuilder},
@@ -372,48 +372,104 @@ pub fn elaborate<C: BaseWorld>(
 
     // Part 2 is the widths of every single port on each side
 
-    let total_input_ports_width: i32 = structural
-        .port_specs
-        .iter()
-        .filter(|x| x.direction == PortDir::In)
-        .map(|x| x.size as i32 + 2)
-        .sum();
+    // let total_input_ports_width: i32 = structural
+    //     .port_specs
+    //     .iter()
+    //     .filter(|x| x.direction == PortDir::In)
+    //     .map(|x| x.size as i32 + 2)
+    //     .sum();
+    //
+    // let total_output_ports_width: i32 = structural
+    //     .port_specs
+    //     .iter()
+    //     .filter(|x| x.direction == PortDir::Out)
+    //     .map(|x| x.size as i32 + 2)
+    //     .sum();
+    //
+    // let total_inout_ports_width: i32 = structural
+    //     .port_specs
+    //     .iter()
+    //     .filter(|x| x.direction == PortDir::Inout)
+    //     .map(|x| x.size as i32 + 2)
+    //     .sum();
 
-    let total_output_ports_width: i32 = structural
-        .port_specs
-        .iter()
-        .filter(|x| x.direction == PortDir::Out)
-        .map(|x| x.size as i32 + 2)
-        .sum();
+    let mut left_ports = vec![];
+    let mut right_ports = vec![];
+    let mut top_ports = vec![];
+    let mut bottom_ports = vec![];
 
-    let total_inout_ports_width: i32 = structural
-        .port_specs
-        .iter()
-        .filter(|x| x.direction == PortDir::Inout)
-        .map(|x| x.size as i32 + 2)
-        .sum();
+    for port in structural.port_specs.iter() {
+        match port.location {
+            PortLocation::Auto => match port.direction {
+                PortDir::In => left_ports.push((port, i32::MAX)),
+                PortDir::Out => right_ports.push((port, i32::MAX)),
+                PortDir::Inout => bottom_ports.push((port, i32::MAX))
+            },
+            PortLocation::Left(v) => left_ports.push((port, v.unwrap_or(i32::MAX))),
+            PortLocation::Right(v) => right_ports.push((port, v.unwrap_or(i32::MAX))),
+            PortLocation::Top(v) => top_ports.push((port, v.unwrap_or(i32::MAX))),
+            PortLocation::Bottom(v) => bottom_ports.push((port, v.unwrap_or(i32::MAX)))
+        }
+    }
+
+    left_ports.sort_by_key(|x| x.1);
+    right_ports.sort_by_key(|x| x.1);
+    top_ports.sort_by_key(|x| x.1);
+    bottom_ports.sort_by_key(|x| x.1);
+
+    fn to_actual_offset(ports: Vec<(&StructuralPort, i32)>) -> (Vec<(&StructuralPort, i32)>, i32) {
+        let (neg, pos): (Vec<_>, Vec<_>) = ports.into_iter().partition(|x| x.1 < 0);
+        let mut neg_accum = 0;
+        let mut pos_accum = 0;
+        let mut neg_result = vec![];
+        let mut accum = 0;
+        for (v, _) in neg.into_iter().rev() {
+            // neg_result.push((neg[i]));
+            neg_accum -= (v.size as i32) + 2;
+            accum += (v.size as i32) + 2;
+            neg_result.push((v, neg_accum));
+        }
+        let mut pos_result = vec![];
+        for (v, _) in pos {
+            let s = v.size as i32;
+            accum += (v.size as i32) + 2;
+            pos_result.push((v, pos_accum));
+            pos_accum += (s) + 2;
+        }
+        neg_result.extend(pos_result);
+        (neg_result, accum)
+    }
+
+    let (left_ports, left_size) = to_actual_offset(left_ports);
+    let (right_ports, right_size) = to_actual_offset(right_ports);
+    let (top_ports, top_size) = to_actual_offset(top_ports);
+    let (bottom_ports, bottom_size) = to_actual_offset(bottom_ports);
 
     // +4 to placement width as what we want is a gap
     // +4 to input width as we want the top right to be the '1' signal
-    // 1------*
+    // 1-TTTT-*
     // |      |
-    // I CCCC O
-    // I CCCC O
-    // I CCCC O
+    // L CCCC R
+    // L CCCC R
+    // L CCCC R
     // |      |
-    // *-DDDD-*
+    // *-BBBB-*
     //
     // Visually something like that where width goes up-down and depth goes left-right
     // 1 is the '1' signal (if it is used
-    // I is an input
-    // D is an inout
-    // O is an output
+    // L is a left port
+    // R is a right port
+    // B is a bottom port
+    // T is a top port
     // C is a regular component
     //
     // TODO: Redo this to take into account the port placement attributes
 
-    let true_width = grid_width.max(total_input_ports_width.max(total_output_ports_width)) + 4;
-    let true_depth = grid_depth.max(total_inout_ports_width) + 4;
+    // let true_width = grid_width.max(total_input_ports_width.max(total_output_ports_width)) + 4;
+    // let true_depth = grid_depth.max(total_inout_ports_width) + 4;
+
+    let true_width = grid_width.max(left_size.max(right_size)) + 4;
+    let true_depth = grid_depth.max(top_size.max(bottom_size)) + 4;
 
     let board = CircuitBoard::new(true_width, true_depth);
 
@@ -449,95 +505,153 @@ pub fn elaborate<C: BaseWorld>(
 
     let mut port_handles: Vec<Vec<ComponentHandle>> = vec![Vec::new(); structural.port_specs.len()];
 
-    let mut next_input_x = 2;
-    let mut next_output_x = 2;
-    let mut next_inout_z = 2;
-
-    for (i, port) in structural.port_specs.iter().enumerate() {
-        let l1 = if port.size == 1 {
-            Label::new(port.name.as_ref())
+    for (port, position) in left_ports.into_iter() {
+        let start_position = if position >= 0 {
+            2 + position
         } else {
-            Label::new(format!("{}:0", port.name))
+            (true_width - 2) + position
         };
-        match port.direction {
-            PortDir::In => {
-                // Okay we start with the label
-                world.place(l1, board_handle, board.cell_pos(next_input_x, 0, true), up);
-                next_input_x += 1;
-                for s in 0..port.size {
-                    port_handles[i].push(world.place(
-                        ChubbySocket,
-                        board_handle,
-                        board.cell_pos(next_input_x, 0, true),
-                        reversed
-                    ));
-                    next_input_x += 1;
-                }
-                if port.size > 1 {
-                    let l2 = Label::new(format!("{}:{}", port.name, port.size - 1));
-                    world.place(l2, board_handle, board.cell_pos(next_input_x, 0, true), up);
-                }
-                next_input_x += 1;
-            }
-            PortDir::Out => {
-                world.place(
-                    l1,
-                    board_handle,
-                    board.cell_pos(next_output_x, true_depth - 1, true),
-                    reversed
-                );
-                next_output_x += 1;
-                for s in 0..port.size {
-                    port_handles[i].push(world.place(
-                        ChubbySocket,
-                        board_handle,
-                        board.cell_pos(next_output_x, true_depth - 1, true),
-                        up
-                    ));
-                    next_output_x += 1;
-                }
-                if port.size > 1 {
-                    let l2 = Label::new(format!("{}:{}", port.name, port.size - 1));
-                    world.place(
-                        l2,
-                        board_handle,
-                        board.cell_pos(next_output_x, true_depth - 1, true),
-                        reversed
-                    );
-                }
-                next_output_x += 1;
-            }
-            PortDir::Inout => {
-                world.place(
-                    l1,
-                    board_handle,
-                    board.cell_pos(true_width - 1, next_inout_z, true),
-                    right
-                );
-                next_inout_z += 1;
-                for s in 0..port.size {
-                    port_handles[i].push(world.place(
-                        ChubbySocket,
-                        board_handle,
-                        board.cell_pos(true_width - 1, next_inout_z, true),
-                        left
-                    ));
-                    next_inout_z += 1;
-                }
-                if port.size > 1 {
-                    let l2 = Label::new(format!("{}:{}", port.name, port.size - 1));
-                    world.place(
-                        l2,
-                        board_handle,
-                        board.cell_pos(true_width - 1, next_inout_z, true),
-                        right
-                    );
-                }
-                next_inout_z += 1;
-            }
+        world.place(
+            if port.size == 1 {
+                Label::new(port.name.as_ref())
+            } else {
+                Label::new(format!("{}:0", port.name))
+            },
+            board_handle,
+            board.cell_pos(start_position, 0, true),
+            up
+        );
+        let i = port_mapping[&port.name] as usize;
+        for s in 0..port.size {
+            port_handles[i].push(world.place(
+                ChubbySocket,
+                board_handle,
+                board.cell_pos(start_position + (s as i32) + 1, 0, true),
+                reversed
+            ));
+        }
+        if port.size > 1 {
+            world.place(
+                Label::new(format!("{}:{}", port.name, port.size - 1)),
+                board_handle,
+                board.cell_pos(start_position + (port.size as i32) + 1, 0, true),
+                up
+            );
         }
     }
 
+    for (port, position) in right_ports.into_iter() {
+        let start_position = if position >= 0 {
+            2 + position
+        } else {
+            (true_width - 2) + position
+        };
+        world.place(
+            if port.size == 1 {
+                Label::new(port.name.as_ref())
+            } else {
+                Label::new(format!("{}:0", port.name))
+            },
+            board_handle,
+            board.cell_pos(start_position, true_depth - 1, true),
+            reversed
+        );
+        let i = port_mapping[&port.name] as usize;
+        for s in 0..port.size {
+            port_handles[i].push(world.place(
+                ChubbySocket,
+                board_handle,
+                board.cell_pos(start_position + (s as i32) + 1, true_depth - 1, true),
+                up
+            ));
+        }
+        if port.size > 1 {
+            world.place(
+                Label::new(format!("{}:{}", port.name, port.size - 1)),
+                board_handle,
+                board.cell_pos(
+                    start_position + (port.size as i32) + 1,
+                    true_depth - 1,
+                    true
+                ),
+                reversed
+            );
+        }
+    }
+
+    for (port, position) in top_ports.into_iter() {
+        let start_position = if position >= 0 {
+            2 + position
+        } else {
+            (true_depth - 2) + position
+        };
+        world.place(
+            if port.size == 1 {
+                Label::new(port.name.as_ref())
+            } else {
+                Label::new(format!("{}:0", port.name))
+            },
+            board_handle,
+            board.cell_pos(0, start_position, true),
+            left
+        );
+        let i = port_mapping[&port.name] as usize;
+        for s in 0..port.size {
+            port_handles[i].push(world.place(
+                ChubbySocket,
+                board_handle,
+                board.cell_pos(0, start_position + (s as i32) + 1, true),
+                right
+            ));
+        }
+        if port.size > 1 {
+            world.place(
+                Label::new(format!("{}:{}", port.name, port.size - 1)),
+                board_handle,
+                board.cell_pos(0, start_position + (port.size as i32) + 1, true),
+                left
+            );
+        }
+    }
+
+    for (port, position) in bottom_ports.into_iter() {
+        let start_position = if position >= 0 {
+            2 + position
+        } else {
+            (true_depth - 2) + position
+        };
+        world.place(
+            if port.size == 1 {
+                Label::new(port.name.as_ref())
+            } else {
+                Label::new(format!("{}:0", port.name))
+            },
+            board_handle,
+            board.cell_pos(true_width - 1, start_position, true),
+            right
+        );
+        let i = port_mapping[&port.name] as usize;
+        for s in 0..port.size {
+            port_handles[i].push(world.place(
+                ChubbySocket,
+                board_handle,
+                board.cell_pos(true_width - 1, start_position + (s as i32) + 1, true),
+                left
+            ));
+        }
+        if port.size > 1 {
+            world.place(
+                Label::new(format!("{}:{}", port.name, port.size - 1)),
+                board_handle,
+                board.cell_pos(
+                    true_width - 1,
+                    start_position + (port.size as i32) + 1,
+                    true
+                ),
+                right
+            );
+        }
+    }
     // Now we need to place all the instances
 
     let mut builder = WorldBuilder {

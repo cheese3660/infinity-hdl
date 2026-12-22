@@ -37,6 +37,8 @@ use ihdl_common::{
     get_error,
     structural::{StructuralModuleDeclaration, StructuralModuleStatement},
 };
+use logos::Source;
+use smallvec::SmallVec;
 use std::{collections::HashMap, rc::Rc};
 
 // What is the goal of this?
@@ -217,7 +219,7 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
         }
     }
 
-    fn get_attribute_number(&mut self, attr: &Attribute) -> Option<u16> {
+    fn get_attribute_number(&mut self, attr: &Attribute) -> Option<i32> {
         if attr.args.len() == 0 {
             None
         } else if attr.args.len() > 1 {
@@ -230,7 +232,7 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
             None
         } else {
             match &attr.args[0] {
-                Expression::Primary(Primary::Number(n)) => match u16::try_from(n.value) {
+                Expression::Primary(Primary::Number(n)) => match i32::try_from(n.value) {
                     Ok(v) => Some(v),
                     Err(e) => {
                         get_error!(
@@ -1030,14 +1032,80 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
             ports,
             named_signals,
             circ_deps,
+            project,
             ..
         } = self;
 
         let port_connections = named_signals
             .iter()
             .filter(|(name, _)| ports.iter().any(|n| n.name.as_ref() == name.as_ref()))
-            .map(|(name, ids)| (Rc::clone(name), ids.iter().map(|id| *id).collect()))
+            .map(|(name, ids)| {
+                (
+                    Rc::clone(name),
+                    ids.iter()
+                        .map(|id| *id)
+                        .collect::<SmallVec<[LocalNetId; 2]>>()
+                )
+            })
             .collect::<HashMap<Rc<str>, _>>();
+
+        // Quickly validate our multinet ports
+        for port in ports.iter() {
+            if port.allow_multi_net {
+                let connections = port_connections.get(&port.name).unwrap();
+                for i in 0..connections.len() {
+                    for member in local_nets[connections[i].0].iter() {
+                        match member {
+                            LocalNetMember::Instance { name, port: p, bit } => {
+                                // Now we have to check if this
+                                let (module, generics, loc) = instantiations.get(name).unwrap();
+                                let import = imports.get(module).unwrap();
+                                let multinet_compatible = match import.as_ref() {
+                                    Module::Builtin(builtin) => {
+                                        !builtin.disable_multiout()
+                                            && builtin
+                                                .resolve_ports(generics, &project.config)
+                                                .0
+                                                .iter()
+                                                .filter(|x| x.name == p.as_ref())
+                                                .any(|x| x.direction == PortDir::Out)
+                                    }
+                                    Module::Structural(structural) => structural
+                                        .port_specs
+                                        .iter()
+                                        .filter(|x| x.name.as_ref() == p.as_ref())
+                                        .any(|x| x.allow_multi_net)
+                                };
+                                if !multinet_compatible {
+                                    get_error!(
+                                        port.definition_location => "Port is incompatible with multi-net connections",
+                                        port.definition_location => error("This port connects to a non-multinet instance port '{name}.{p}[{bit}]' on bit {i} and as such is not multi-net compatible.")
+                                    ).eprint(&mut project.cache).unwrap();
+                                }
+                            }
+                            LocalNetMember::Port { name, bit }
+                                if name.as_ref() != port.name.as_ref() =>
+                            {
+                                get_error!(
+                                    port.definition_location => "Port is incompatible with multi-net connections",
+                                    port.definition_location => error("This port connects to another port '{name}[{bit}]' on bit {i} and as such is not multi-net compatible.")
+                                )
+                                .eprint(&mut project.cache)
+                                .unwrap();
+                            }
+                            LocalNetMember::One => {
+                                get_error!(
+                                    port.definition_location => "Port is incompatible with multi-net connections",
+                                    port.definition_location => error("This port is being driven high on bit {i} and as such is not multi-net compatible.")
+                                ).eprint(&mut project.cache)
+                                .unwrap();
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+            }
+        }
 
         let result = StructuralModule {
             imports,

@@ -32,11 +32,12 @@
 }
 };
 
-pub type StructuralModuleDeclaration = Located<ModDecData<AttributedStructuralModuleStatement>>;
+pub type StructuralModuleDeclaration = Located<ModDecData<StructuralModuleStatement>>;
 
 // Structural gets rid of "Constant" declarations and "Process" statements as top level options
 // (There are other parts of the subset - like where types are allowed/which expressions that needs
 // to be denoted at some point, but that can be handled by SIHDL)
+#[derive(Clone, Debug)]
 pub enum StructuralModuleStatement {
     Error,
     ImportStatement(ImportStatement),
@@ -430,6 +431,13 @@ impl StructurallyValidate for Expression {
                     });
                     false
                 }
+                UnaryOperation::Buffer => {
+                    errors.push(StructuralViolation {
+                        coordinate: unop.coordinate.clone(),
+                        value: "'buffer' expressions are not allowed in Structural IHDL"
+                    });
+                    false
+                }
             },
             Expression::Binary(binop) => match binop.value.op {
                 BinaryOperation::Range => {
@@ -604,6 +612,41 @@ impl StructurallyValidate for Expression {
                     errors.push(StructuralViolation {
                         coordinate: binop.coordinate.clone(),
                         value: "'!=' expressions are not allowed in Structural IHDL"
+                    });
+                    false
+                }
+                BinaryOperation::Add => {
+                    errors.push(StructuralViolation {
+                        coordinate: binop.coordinate.clone(),
+                        value: "'+' expressions are not allowed in Structural IHDL"
+                    });
+                    false
+                }
+                BinaryOperation::Subtract => {
+                    errors.push(StructuralViolation {
+                        coordinate: binop.coordinate.clone(),
+                        value: "'-' expressions are not allowed in Structural IHDL"
+                    });
+                    false
+                }
+                BinaryOperation::Multiply => {
+                    errors.push(StructuralViolation {
+                        coordinate: binop.coordinate.clone(),
+                        value: "'*' expressions are not allowed in Structural IHDL"
+                    });
+                    false
+                }
+                BinaryOperation::Divide => {
+                    errors.push(StructuralViolation {
+                        coordinate: binop.coordinate.clone(),
+                        value: "'/' expressions are not allowed in Structural IHDL"
+                    });
+                    false
+                }
+                BinaryOperation::Modulo => {
+                    errors.push(StructuralViolation {
+                        coordinate: binop.coordinate.clone(),
+                        value: "'%' expressions are not allowed in Structural IHDL"
                     });
                     false
                 }
