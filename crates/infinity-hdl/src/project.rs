@@ -106,7 +106,7 @@ impl Project {
         let values = self
             .module_definitions
             .values()
-            .cloned()
+            .map(|def| Rc::clone(&def))
             .collect::<Vec<_>>();
 
         for def in values {
@@ -119,7 +119,7 @@ impl Project {
         let values = self
             .module_definitions
             .values()
-            .cloned()
+            .map(|def| Rc::clone(&def))
             .collect::<Vec<_>>();
         for def in values {
             let mut borrowed = def.borrow_mut();
@@ -131,7 +131,7 @@ impl Project {
         let values = self
             .module_definitions
             .values()
-            .cloned()
+            .map(|def| Rc::clone(&def))
             .collect::<Vec<_>>();
         for def in values {
             let mut borrowed = def.borrow_mut();
@@ -177,7 +177,7 @@ impl Project {
         let values = self
             .module_definitions
             .values()
-            .cloned()
+            .map(|def| Rc::clone(&def))
             .collect::<Vec<_>>();
         for def in values {
             let mut borrowed = def.borrow_mut();

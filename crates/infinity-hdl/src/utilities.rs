@@ -3,8 +3,9 @@
     Coordinate,
     IhdlNumber,
     Synthetic,
-    ast::{BinaryOperation, Expression, Number, Primary, SynthType}
+    ast::{Attribute, BinaryOperation, Expression, Number, Primary, SynthType},
 };
+use std::rc::Rc;
 
 #[derive(Debug, Clone)]
 pub enum IndexSpec {
@@ -160,5 +161,31 @@ pub fn ty_width(ty: &SynthType) -> u16 {
             }
         }
         SynthType::Array(_) => unreachable!()
+    }
+}
+
+pub fn parallel_match(attrs: &[Attribute]) -> bool {
+    attrs.iter().any(|attr| attr.name.as_ref() == "parallel")
+}
+
+pub fn total_match(attrs: &[Attribute]) -> bool {
+    attrs.iter().any(|attr| attr.name.as_ref() == "total")
+}
+
+pub fn references(expr: &Expression, name: &Rc<str>) -> bool {
+    match expr {
+        Expression::Primary(Primary::Identifier(name)) => name == name,
+        Expression::Primary(_) => false,
+        Expression::Unary(u) => references(&u.expr, name),
+        Expression::Binary(b) => references(&b.left, name) || references(&b.right, name),
+        Expression::Ternary(t) => {
+            references(&t.condition, name)
+                || references(&t.on_true, name)
+                || t.on_false
+                    .as_ref()
+                    .map(|x| references(x, name))
+                    .unwrap_or(false)
+        }
+        Expression::Cast(c) => references(&c.orig, name)
     }
 }

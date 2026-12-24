@@ -54,9 +54,10 @@ fn main() {
     project.vector_normalize_all();
     project.synthesize_all();
     let export = project.export_all().unwrap();
-    export
-        .write_dir("C:\\Users\\arall\\Documents\\sihdl-overture\\src\\RandomTesting")
-        .unwrap();
+    export.dump_all();
+    // export
+    //     .write_dir("C:\\Users\\arall\\Documents\\sihdl-overture\\src\\RandomTesting")
+    //     .unwrap();
 
     // let rendered = res.borrow().render();
     // println!("{}", rendered);

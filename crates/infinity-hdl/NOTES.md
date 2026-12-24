@@ -19,6 +19,7 @@ reg Name: bit[7:0]; // Or you can do reg Name := ... for setting an initial valu
 
 Let's do some examples tbh, first with something non-sequential and ... maybe a bit simple for our cases
 
+```
 // Assume we have the following ports
 // in A: bit[7:0], in B: bit[7:0], in Ci: bit, out S: bit[7:0], out Co: bit
 Add: process()
@@ -40,23 +41,18 @@ var partials = A xor B;
 
 }
 
-// Hmm, we can do something with a program counter here
 Counter: process(Clock) {
-reg count: bit[7:0];
-
+    reg count: bit[7:0];
     if (Reset) {
-        // Force synchronous reset - it'll make synthesis so so much easier for now and we can add async later
         count <- b'0000_0000';
     } else if (Load) {
         count <- In;
     } else {
-        // For right now we are assuming an "incremented" signal either from another process/combinatorial logic/or another module
-        // Handling arithmetic will come after a first step - otherwise that adder before would've been rather simple lol
-        count <- Incremented;
+        count <- not count;
     }
     Out := count;
-
 }
+```
 
 Consider the following syntax for declaring a match as being "parallel"
 

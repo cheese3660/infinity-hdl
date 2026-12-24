@@ -19,6 +19,7 @@ itertools.workspace = true
 chumsky.workspace = true
 anyhow.workspace = true
 zip.workspace = true
+log = "0.4.35"
 
 [lints]
 workspace = true

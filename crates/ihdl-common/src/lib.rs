@@ -10,6 +10,7 @@ use ariadne::{
     Source,
     Span,
 };
+use itertools::Itertools;
 use smallbitvec::SmallBitVec;
 use std::{
     collections::HashMap,
@@ -516,6 +517,11 @@ impl BitString {
         let dont_care = SmallBitVec::from_elem(len, true);
         Self { bits, dont_care }
     }
+    pub fn zero(len: usize) -> Self {
+        let bits = SmallBitVec::from_elem(len, false);
+        let dont_care = SmallBitVec::from_elem(len, false);
+        Self { bits, dont_care }
+    }
 
     pub fn index(&self, from: IhdlNumber, downto: IhdlNumber) -> Self {
         // Lsb is at 0
@@ -616,6 +622,55 @@ impl BitString {
         Self {
             bits: self.bits.iter().map(|x| !x).collect(),
             dont_care: self.dont_care.clone()
+        }
+    }
+
+    pub fn binary_str(&self) -> String {
+        let mut result = String::with_capacity(self.len());
+        for i in 0..self.len() {
+            if self.dont_care[i] {
+                result.push('x');
+            } else if self.bits[i] {
+                result.push('1');
+            } else {
+                result.push('0');
+            }
+        }
+        result
+    }
+
+    pub fn hex_str(&self) -> String {
+        let mut result = String::with_capacity(self.len().div_ceil(4));
+        for hexit in &self.bits.iter().chunks(4) {
+            let digits = hexit.collect_vec();
+            let mut res = 0;
+            let mut shift = 0;
+            for d in digits.iter().cloned() {
+                if d {
+                    res |= 1 << shift
+                }
+                shift += 1;
+            }
+            result.push(char::from_digit(res, 16).unwrap());
+        }
+        result
+    }
+
+    pub fn no_dc(&self) -> BitString {
+        Self {
+            bits: self.bits.clone(),
+            dont_care: SmallBitVec::from_elem(self.len(), false)
+        }
+    }
+
+    pub fn append(&self, other: &BitString) -> Self {
+        Self {
+            bits: self.bits.iter().chain(other.bits.iter()).collect(),
+            dont_care: self
+                .dont_care
+                .iter()
+                .chain(other.dont_care.iter())
+                .collect()
         }
     }
 }

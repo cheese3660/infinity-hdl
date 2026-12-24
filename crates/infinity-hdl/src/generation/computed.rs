@@ -206,3 +206,80 @@ impl Generator for ComputedNotEquateGenerator {
         }
     }
 }
+// These 2 are to aid in if/else scenarios that choose between 2 constants
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct DrivenConstantGenerator {
+    pub next: usize
+}
+
+impl Generator for DrivenConstantGenerator {
+    type Args = (u16, BitString);
+    fn generate(
+        &mut self,
+        (width, argument): Self::Args,
+        project: &mut Project
+    ) -> GeneratedModule {
+        let name = project.intern(&format!(
+            "__Generated.Computed.DrivenConstant{width}_{}",
+            self.next
+        ));
+        assert_eq!(argument.len() as u16, width);
+        self.next += 1;
+        let mut module = ModDecData::new(name);
+        add!((module, project):
+            import ("MHG.Buffer" as One);
+            port(in In : width);
+            #[multinet]
+            port(out Out : width);
+        );
+        let mut entity = entity!(project; ("One"): One(In = In));
+        for i in 0..(width as usize) {
+            if !argument.dont_care[i] && argument.bits[i] {
+                entity.add_connection(connection!(project; Out => Out[i]));
+            }
+        }
+
+        GeneratedModule {
+            generated_definition: Box::new(module.into())
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct AntiDrivenConstantGenerator {
+    pub next: usize
+}
+
+impl Generator for AntiDrivenConstantGenerator {
+    type Args = (u16, BitString);
+    fn generate(
+        &mut self,
+        (width, argument): Self::Args,
+        project: &mut Project
+    ) -> GeneratedModule {
+        let name = project.intern(&format!(
+            "__Generated.Computed.DrivenConstant{width}_{}",
+            self.next
+        ));
+        assert_eq!(argument.len() as u16, width);
+        self.next += 1;
+        let mut module = ModDecData::new(name);
+        add!((module, project):
+            import ("MHG.Inverter" as One);
+            port(in In : width);
+            #[multinet]
+            port(out Out : width);
+        );
+        let mut entity = entity!(project; ("One"): One(In = In));
+        for i in 0..(width as usize) {
+            if !argument.dont_care[i] && argument.bits[i] {
+                entity.add_connection(connection!(project; Out => Out[i]));
+            }
+        }
+
+        GeneratedModule {
+            generated_definition: Box::new(module.into())
+        }
+    }
+}

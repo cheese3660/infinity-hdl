@@ -7,11 +7,13 @@ pub mod general;
 use crate::{
     generation::{
         computed::{
+            AntiDrivenConstantGenerator,
             ComputedAndGenerator,
             ComputedEquateGenerator,
             ComputedNotEquateGenerator,
             ComputedOrGenerator,
             ComputedXorGenerator,
+            DrivenConstantGenerator,
         },
         decoders::DecoderGenerator,
         general::{
@@ -109,6 +111,8 @@ define_generators! {
     computed_xor: ComputedXorGenerator,
     computed_equate: ComputedEquateGenerator,
     computed_not_equate: ComputedNotEquateGenerator,
+    driven_constant: DrivenConstantGenerator,
+    anti_driven_constant: AntiDrivenConstantGenerator,
     // Decoders
     decoder: DecoderGenerator,
 }

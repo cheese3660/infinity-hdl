@@ -86,6 +86,9 @@ fn main() {
     let res = project.ingest_builtin("Array.ihdl", SOURCE).unwrap();
     project.constant_fold_all();
     project.array_explode_all();
-    let rendered = res.borrow().render();
-    println!("{}", rendered);
+    project.vector_normalize_all();
+    project.synthesize_all();
+    println!("{}", res.borrow().render());
+    // let export = project.export_all().unwrap();
+    // export.dump_all();
 }

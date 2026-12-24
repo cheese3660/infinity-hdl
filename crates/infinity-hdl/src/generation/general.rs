@@ -1,5 +1,6 @@
 ﻿use crate::{generation::Generator, module::GeneratedModule, project::Project};
 use ihdl_common::{
+    BitString,
     add,
     ast::{Expression, ModDecData}
 };
@@ -9,23 +10,24 @@ pub struct RegisterGenerator;
 
 // This is what's synthesized for `reg` statements, arrays get broken out into individual registers
 impl Generator for RegisterGenerator {
-    type Args = (u16, u128, bool);
+    type Args = (u16, BitString, bool);
     fn generate(
         &mut self,
         (size, og_data, gated): Self::Args,
         project: &mut Project
     ) -> GeneratedModule {
         let name = project.intern(&format!(
-            "__Generated.General.Register{}{size}_{og_data}",
-            if gated { "Gated" } else { "Ungated" }
+            "__Generated.General.Register{}{size}_{}",
+            if gated { "Gated" } else { "Ungated" },
+            og_data.hex_str()
         ));
         let mut module = ModDecData::new(name);
 
         add!((module, project):
             import("MHG.DLatch" as DLatch);
-            port(in DIn : size);
+            port(in In : size);
             #[multinet]
-            port(out DOut : size);
+            port(out Out : size);
             port(in Clock : 1);
             if (gated) {
                 import("MHG.Relay" as Relay);
@@ -41,7 +43,7 @@ impl Generator for RegisterGenerator {
             }
             let write_clk = intern(if gated {"GatedClock"} else {"Clock"});
             repeat i (size) times {
-                let value = (og_data >> i) & 1;
+                let value = og_data.at(i as usize).map(|x| if x { 1 } else { 0 }).unwrap_or(0);
                 entity(
                     ("D{i}"): DLatch<Value = (value)>(
                         In = DIn[i],

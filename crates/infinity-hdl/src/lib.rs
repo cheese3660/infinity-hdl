@@ -1,5 +1,3 @@
-extern crate core;
-
 pub mod array_explosion;
 pub mod builtin;
 pub mod comptime_elaborate;
