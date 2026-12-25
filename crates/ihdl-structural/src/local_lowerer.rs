@@ -723,13 +723,15 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
 
             let locations = (coordinate, name_loc, &connection.location());
 
-            if *ty == ConnectionType::MultiNet && !allow_multi(name) {
-                on_disallowed_multi(self, name, locations);
-                continue;
-            }
-
+            // Swap around these 2 lines because
+            // allow_multi has an invariant insofar as the port exists first
             let Some(size) = get_size(name) else {
                 on_no_port(self, name, locations);
+                continue;
+            };
+
+            if *ty == ConnectionType::MultiNet && !allow_multi(name) {
+                on_disallowed_multi(self, name, locations);
                 continue;
             };
 
@@ -940,7 +942,7 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                         )
                     })
                     .collect::<HashMap<Rc<str>, _>>();
-                for (port, signals, _) in self.handle_connections(
+                for (port, signals, multi) in self.handle_connections(
                     connections,
                     |name| ports.get(name).map(|(size, _, _)| *size),
                     |name| {
@@ -979,12 +981,21 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                         .unwrap()
                     }
                 ) {
+                    // Someone is dumb of ass here
                     for (pin, member) in signals.iter().enumerate() {
                         if let Some(id) = *member {
-                            self.local_nets[id.0].push(LocalNetMember::Instance {
-                                name: Rc::clone(name),
-                                port: Rc::clone(&port),
-                                bit: pin as u16
+                            self.local_nets[id.0].push(if multi {
+                                LocalNetMember::InstanceMulti {
+                                    name: Rc::clone(name),
+                                    port: Rc::clone(&port),
+                                    bit: pin as u16
+                                }
+                            } else {
+                                LocalNetMember::Instance {
+                                    name: Rc::clone(name),
+                                    port: Rc::clone(&port),
+                                    bit: pin as u16
+                                }
                             })
                         }
                     }

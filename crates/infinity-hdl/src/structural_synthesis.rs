@@ -514,6 +514,7 @@ impl<'a> ModuleGenerationContext<'a> {
                 let lowered_in = self.lower_expression(&un.expr, &prefix, vec![], width);
                 let in_loc = lowered_in.location();
                 let out_sig = self.get_signal(&prefix, width);
+                self.add_sig_decl(&in_loc, Rc::clone(&out_sig), width);
 
                 let generated_not = self
                     .project
@@ -570,13 +571,14 @@ impl<'a> ModuleGenerationContext<'a> {
         computed: BitString,
         prefix: impl Into<String>,
         driven_outs: Vec<Expression>,
+        width: u16,
         computed_module: impl FnOnce(&mut Self, u16, BitString) -> Rc<GeneratedModule>
     ) -> Expression {
         let prefix = prefix.into();
-        let width = computed.len() as u16;
+        let op_width = computed.len() as u16;
         let out_sig = self.get_signal(&prefix, width);
         self.add_sig_decl(&loc, Rc::clone(&out_sig), width);
-        let generated = computed_module(self, width, computed);
+        let generated = computed_module(self, op_width, computed);
         let template = self.import(&generated.path(), &loc);
         let mut conns: Vec<_> = driven_outs
             .into_iter()
@@ -639,6 +641,7 @@ impl<'a> ModuleGenerationContext<'a> {
                 bs.value.clone(),
                 prefix,
                 driven_outs,
+                width,
                 computed_module
             );
         }
@@ -649,6 +652,7 @@ impl<'a> ModuleGenerationContext<'a> {
                 bs.value.clone(),
                 prefix,
                 driven_outs,
+                width,
                 computed_module
             );
         }
@@ -659,6 +663,7 @@ impl<'a> ModuleGenerationContext<'a> {
                 BitString::dont_care(width as usize),
                 prefix,
                 driven_outs,
+                width,
                 computed_module
             );
         }
@@ -669,12 +674,13 @@ impl<'a> ModuleGenerationContext<'a> {
                 BitString::dont_care(width as usize),
                 prefix,
                 driven_outs,
+                width,
                 computed_module
             );
         }
         let out_sig = self.get_signal(&prefix, width);
         self.add_sig_decl(&loc, Rc::clone(&out_sig), width);
-        let generated = generated_module(self, width);
+        let generated = generated_module(self, op_width);
         let template = self.import(&generated.path(), &loc);
         let mut conns: Vec<_> = driven_outs
             .into_iter()
@@ -1258,6 +1264,7 @@ pub fn synthesize_module(decl: &mut ModuleDeclaration, project: &mut Project) {
                     .unwrap();
                     continue;
                 };
+                context.register_signal(&si.name.value.clone(), width);
                 si.init = context.lower_expression(&si.init, si.name.value.as_ref(), vec![], width);
                 context.add_attributed(si, attrs);
             }
@@ -1352,8 +1359,8 @@ pub fn synthesize_module(decl: &mut ModuleDeclaration, project: &mut Project) {
                             loc => "Unknown port",
                             connection.name.coordinate => error("Unknown port '{}'", connection.name),
                         )
-                        .eprint(&mut context.project.cache)
-                        .unwrap();
+                            .eprint(&mut context.project.cache)
+                            .unwrap();
                         skip = true;
                         break;
                     };
@@ -2101,6 +2108,7 @@ impl ProcessEnvironment<'_> {
 
                 let resultant_sub_signal =
                     context.get_signal(format!("{}_{name}_PHI", self.prefix), 1);
+                context.add_sig_decl(at, resultant_sub_signal.clone(), 1);
                 for (value, control) in values.iter().zip(node.controls.iter()) {
                     match &value.values[i] {
                         VariableValue::Constant(true) => {
@@ -2496,7 +2504,7 @@ fn synthesize_process_statement(
         }
         ProcessStatement::MatchStatement(m) => {
             let mut default = HashMap::new();
-            let mut skip_default = total_match(&stmt.attrs);
+            let skip_default = total_match(&stmt.attrs);
             let mut branches = Vec::new();
             let mut cases = Vec::new();
 
@@ -2504,25 +2512,23 @@ fn synthesize_process_statement(
                 if arm.conditions.is_empty() {
                     default = collect_block_writes(&arm.action);
                 } else {
-                    if !skip_default {
-                        cases.push(
-                            arm.conditions
-                                .iter()
-                                .filter_map(|x| {
-                                    if let Expression::Primary(Primary::String(bs)) = x {
-                                        Some(bs.value.clone())
-                                    } else {
-                                        let x_loc = x.location();
-                                        get_error!(
-                                            x_loc => "Unexpected match arm condition",
-                                            x_loc => error("Unexpected match arm condition - all match arm conditions must be literals")
-                                        ).eprint(&mut context.project.cache).unwrap();
-                                        None
-                                    }
-                                })
-                                .collect::<Vec<_>>()
-                        );
-                    }
+                    cases.push(
+                        arm.conditions
+                            .iter()
+                            .filter_map(|x| {
+                                if let Expression::Primary(Primary::String(bs)) = x {
+                                    Some(bs.value.clone())
+                                } else {
+                                    let x_loc = x.location();
+                                    get_error!(
+                                        x_loc => "Unexpected match arm condition",
+                                        x_loc => error("Unexpected match arm condition - all match arm conditions must be literals")
+                                    ).eprint(&mut context.project.cache).unwrap();
+                                    None
+                                }
+                            })
+                            .collect::<Vec<_>>()
+                    );
                     branches.push(collect_block_writes(&arm.action));
                 }
             }
@@ -2563,8 +2569,8 @@ fn synthesize_process_statement(
                             arm.coordinate => "Unexpected early default branch!",
                             arm.coordinate => error("Unexpected early default branch, all default branches must be the last branch in a match!")
                         )
-                        .eprint(&mut context.project.cache)
-                        .unwrap();
+                            .eprint(&mut context.project.cache)
+                            .unwrap();
                         return;
                     }
                     default_phis = synthesize_block(
@@ -2663,16 +2669,10 @@ fn synthesize_process_statement(
                             // context.out_conn(current.clone().at(&m.coordinate))
                         ];
                         for w in writes {
-                            sub_conns.push(
-                                context
-                                    .blotter_conn(format!("Case{i}"), w.clone().at(&m.coordinate))
-                            )
+                            sub_conns.push(context.multiout_conn(w.clone().at(&m.coordinate)))
                         }
                         if let Some(a) = &activation_signals[i] {
-                            sub_conns.push(
-                                context
-                                    .blotter_conn(format!("Case{i}"), a.clone().at(&m.coordinate))
-                            );
+                            sub_conns.push(context.multiout_conn(a.clone().at(&m.coordinate)));
                         }
                         context.add_entity(
                             &m.coordinate,

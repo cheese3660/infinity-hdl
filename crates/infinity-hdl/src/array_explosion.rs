@@ -825,6 +825,25 @@ pub fn explode_module_statement(
                 }
             }
         }
+        ModuleStatement::EntityStatement(es) => {
+            let mut clone = es.clone();
+
+            for connection in &mut clone.connections {
+                env.pre_explode_simplify(&mut connection.connection, project);
+                let connection_arity = env.validate_array_arity(&connection.connection, project);
+                if let Some(connection_arity) = connection_arity
+                    && connection_arity.len() > 0
+                {
+                    get_error!(
+                        connection.coordinate => "Array connections are not yet supported!",
+                        connection.connection.location() => error("This has array arity: {}", arity_to_string(&connection_arity))
+                    ).eprint(&mut project.cache).unwrap();
+                    return vec![];
+                }
+            }
+
+            result.push(clone.into());
+        }
         ModuleStatement::Process(ps) => result.push(explode_process(ps, project, env).into()),
         _ => result.push(original.clone())
     }

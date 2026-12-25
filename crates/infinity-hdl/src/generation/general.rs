@@ -37,7 +37,7 @@ impl Generator for RegisterGenerator {
                     ("ClockGater"): Relay(
                         A = Clock,
                         Gate = WE,
-                        Out = GatedClock
+                        B = GatedClock
                     )
                 )
             }
@@ -46,8 +46,8 @@ impl Generator for RegisterGenerator {
                 let value = og_data.at(i as usize).map(|x| if x { 1 } else { 0 }).unwrap_or(0);
                 entity(
                     ("D{i}"): DLatch<Value = (value)>(
-                        In = DIn[i],
-                        Out = DOut[i],
+                        In = In[i],
+                        Out = Out[i],
                         Write = (&write_clk)
                     )
                 );
@@ -77,8 +77,8 @@ impl Generator for FastBufferGenerator {
             repeat i (width) times {
                 entity(
                     ("B{i}"): FastBuffer(
-                        In = In,
-                        Out = Out
+                        In = In[i],
+                        Out = Out[i]
                     )
                 )
             }
@@ -103,12 +103,13 @@ impl Generator for BufferGenerator {
         add!((module, project):
             import("MHG.Buffer" as Buffer);
             port(in In : width);
+            #[multinet]
             port(out Out : width);
             repeat i (width) times {
                 entity(
                     ("B{i}"): Buffer(
-                        In = In,
-                        Out = Out
+                        In = In[i],
+                        Out = Out[i]
                     )
                 )
             }
@@ -274,8 +275,8 @@ impl Generator for OrGenerator {
             #[multinet]
             port(out Out : width);
             repeat i (width) times {
-                entity(("A{i}"): Buffer(In = A[i], Out = Out));
-                entity(("B{i}"): Buffer(In = B[i], Out = Out));
+                entity(("A{i}"): Buffer(In = A[i], Out = Out[i]));
+                entity(("B{i}"): Buffer(In = B[i], Out = Out[i]));
             }
         );
 
@@ -337,7 +338,7 @@ pub struct EquateGenerator;
 impl Generator for EquateGenerator {
     type Args = u16;
     fn generate(&mut self, width: Self::Args, project: &mut Project) -> GeneratedModule {
-        let name = project.intern(&format!("__Generated.General.NotEquate{width}"));
+        let name = project.intern(&format!("__Generated.General.Equate{width}"));
         let mut module = ModDecData::new(name);
         add!((module, project):
             import("MHG.Inverter" as Inverter);
@@ -366,7 +367,7 @@ impl Generator for NotEquateGenerator {
     type Args = u16;
 
     fn generate(&mut self, width: Self::Args, project: &mut Project) -> GeneratedModule {
-        let name = project.intern(&format!("__Generated.General.Equate{width}"));
+        let name = project.intern(&format!("__Generated.General.NotEquate{width}"));
         let mut module = ModDecData::new(name);
         add!((module, project):
             import("MHG.XorGate" as XorGate);

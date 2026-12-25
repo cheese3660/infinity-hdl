@@ -8,6 +8,7 @@ use ihdl_common::{
     Synthetic,
     ast::{
         Attribute,
+        Attributed,
         AttributedProcessStatement,
         BinaryOperation,
         Block,
@@ -352,6 +353,10 @@ pub fn constant_fold_module(module: &mut ModuleDeclaration, project: &mut Projec
                         get_error!(c.coordinate => "Constant must have compile time known value!", c.value.value.location() => error("Value of this is not knowable at compile time!")).eprint(&mut project.cache).unwrap();
                     }
                 }
+                *stmt = Attributed {
+                    attrs: vec![],
+                    original: ModuleStatement::Noop
+                }
             }
             ModuleStatement::EntityStatement(es) => {
                 for g in es.generics.iter_mut() {
@@ -447,6 +452,8 @@ pub fn constant_fold_general_statement(
                     get_error!(c.coordinate => "Constant must have compile time known value!", c.value.value.location() => error("Value of this is not knowable at compile time!")).eprint(&mut project.cache).unwrap();
                 }
             }
+
+            *stmt = ProcessStatement::Empty
         }
         ProcessStatement::VariableAssignment(va) => {
             env.simplify(&mut va.left, project);

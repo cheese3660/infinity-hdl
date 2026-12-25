@@ -112,6 +112,12 @@ impl<C: BaseWorld> Project<C> {
         }
     }
 
+    pub fn ingest_exported(&mut self, exported: StructuralModuleDeclaration) {
+        let rc = Rc::new(exported);
+        self.module_definitions
+            .insert(rc.value.module_path.value.clone(), rc);
+    }
+
     // This outputs the module name for the path
     pub fn ingest(
         &mut self,

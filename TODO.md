@@ -3,7 +3,8 @@
 - [ ] Finish up RTL synthesis version 1
     - [ ] Allow reverse vector ranging throughout
     - [ ] Make sure theres no accidental backfeeding in processes
-    - [ ] Add in an explicit `#[instant]` attribute to use zero tick buffers and zero tick logic to prevent backfeeding compared to blotters
+    - [ ] Add in an explicit `#[instant]` attribute to use zero tick buffers and zero tick logic to prevent backfeeding
+      compared to blotters
 - [ ] Implement better basic compiler frontend
 - [ ] Clean up the code wherever possible
     - [ ] Consider moving to bumpalo or oxc_allocator -- meaning each stage likely produces a new AST
@@ -11,6 +12,8 @@
     - [ ] Separate out process synthesis into a pre-structural-synthesis pass
 - [ ] Extract common code and clean up "utilities"
 - [ ] Start documenting the code
+- [ ] "probe" module statement in SIHDL (usage `probe Path;` where path is a signal path relative to this component,
+  would be the one higher level "thingy")
 - [ ] Test all testable behavior
 - [ ] Implement CheeseUtil utilities in both IHDL and SIHDL
 - [ ] RTL synthesis version 2

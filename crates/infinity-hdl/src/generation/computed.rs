@@ -2,7 +2,13 @@
 // than wiring component constants directly to the gates
 
 use crate::{generation::Generator, module::GeneratedModule, project::Project};
-use ihdl_common::{BitString, add, ast::ModDecData, connection, entity};
+use ihdl_common::{
+    BitString,
+    add,
+    ast::{EntityStatementData, ModDecData},
+    connection,
+    entity
+};
 
 // We are bringing back the "Computed And" optimization because especially with multinet
 // it still may be helpful to have
@@ -229,15 +235,25 @@ impl Generator for DrivenConstantGenerator {
         let mut module = ModDecData::new(name);
         add!((module, project):
             import ("MHG.Buffer" as One);
-            port(in In : width);
+            port(in In : 1);
             #[multinet]
             port(out Out : width);
         );
-        let mut entity = entity!(project; ("One"): One(In = In));
+        let mut entity: Option<EntityStatementData> = None;
         for i in 0..(width as usize) {
             if !argument.dont_care[i] && argument.bits[i] {
+                let entity = match &mut entity {
+                    Some(e) => e,
+                    None => {
+                        entity = Some(entity!(project; ("One"): One(In = In)));
+                        entity.as_mut().unwrap()
+                    }
+                };
                 entity.add_connection(connection!(project; Out => Out[i]));
             }
+        }
+        if let Some(entity) = entity {
+            module.add(entity);
         }
 
         GeneratedModule {
@@ -267,14 +283,16 @@ impl Generator for AntiDrivenConstantGenerator {
         let mut module = ModDecData::new(name);
         add!((module, project):
             import ("MHG.Inverter" as One);
-            port(in In : width);
+            port(in In : 1);
             #[multinet]
             port(out Out : width);
         );
-        let mut entity = entity!(project; ("One"): One(In = In));
-        for i in 0..(width as usize) {
-            if !argument.dont_care[i] && argument.bits[i] {
-                entity.add_connection(connection!(project; Out => Out[i]));
+        if argument.bits.iter().any(|x| x) {
+            let mut entity = entity!(project; ("One"): One(In = In));
+            for i in 0..(width as usize) {
+                if !argument.dont_care[i] && argument.bits[i] {
+                    entity.add_connection(connection!(project; Out => Out[i]));
+                }
             }
         }
 

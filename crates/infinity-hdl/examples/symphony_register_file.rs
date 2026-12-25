@@ -1,5 +1,4 @@
-﻿use ihdl_common::pretty::PrettyPrint;
-use infinity_hdl::project::Project;
+﻿use infinity_hdl::project::Project;
 
 pub const SOURCE: &'static str = r#"
 module Symphony.RegisterFile;
@@ -182,7 +181,10 @@ fn main() {
     let mut project = Project::new();
     let res = project.ingest_builtin("RegisterFile.ihdl", SOURCE).unwrap();
     project.constant_fold_all();
+    project.constant_fold_all();
     project.array_explode_all();
-    let rendered = res.borrow().render();
-    println!("{}", rendered);
+    project.vector_normalize_all();
+    project.synthesize_all();
+    let export = project.export_all().unwrap();
+    export.dump_all();
 }

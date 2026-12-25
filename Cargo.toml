@@ -63,3 +63,4 @@ serde = { version = "1.0.230", features = ["derive"] }
 blotter-lib = { path = "crates/blotter-lib" }
 ihdl-structural = { path = "crates/ihdl-structural" }
 ihdl-common = { path = "crates/ihdl-common" }
+infinity-hdl = { path = "crates/infinity-hdl" }
