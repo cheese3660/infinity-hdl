@@ -8,10 +8,12 @@
 - [ ] Implement better basic compiler frontend
 - [ ] Clean up the code wherever possible
     - [ ] Consider moving to bumpalo or oxc_allocator -- meaning each stage likely produces a new AST
+        - [ ] Change all strange multilevel matches that have boxes in the way to basic pattern matching
     - [ ] Clean up the AST to enforce more invariants solely through types at the various stages
     - [ ] Separate out process synthesis into a pre-structural-synthesis pass
-- [ ] Extract common code and clean up "utilities"
-- [ ] Start documenting the code
+    - [ ] Extract common code and clean up "utilities"
+    - [ ] Document the code better
+- [ ] Add in lines showing what all work is being done at each stp
 - [ ] "probe" module statement in SIHDL (usage `probe Path;` where path is a signal path relative to this component,
   would be the one higher level "thingy")
 - [ ] Test all testable behavior
@@ -30,3 +32,10 @@
         - [ ] Structural functions
         - [ ] Combinational functions
     - [ ] Type associated functions
+- [ ] (FAR) Other backends?
+    - [ ] Logisim? Redstone??? Actual FPGAs?????
+
+# Immediate Priorities
+
+- Merge structural-ihdl and ihdl (and at the same time degenericize the emission)
+- 

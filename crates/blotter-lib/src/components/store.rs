@@ -2,7 +2,7 @@
 
 pub struct StoreIter<'a, S: ?Sized> {
     store: &'a S,
-    next: i32,
+    next: i32
 }
 
 impl<'a, S: ComponentStore + ?Sized> Iterator for StoreIter<'a, S> {
@@ -28,8 +28,12 @@ impl<'a, S: ComponentStore + ?Sized> Iterator for StoreIter<'a, S> {
 
 pub trait ComponentStore: Default {
     type Item: ComponentInterface;
-    type ItemRef<'a>: ComponentInterface where Self: 'a;
-    type ItemRefMut<'a>: ComponentInterface where Self: 'a;
+    type ItemRef<'a>: ComponentInterface
+    where
+        Self: 'a;
+    type ItemRefMut<'a>: ComponentInterface
+    where
+        Self: 'a;
 
     fn get_mut(&self, idx: i32) -> Option<Self::ItemRefMut<'_>>;
     fn get(&self, idx: i32) -> Option<Self::ItemRef<'_>>;
@@ -39,15 +43,32 @@ pub trait ComponentStore: Default {
     fn count(&self) -> i32;
 
     fn iter(&self) -> StoreIter<'_, Self> {
-        StoreIter { store: self, next: 0 }
+        StoreIter {
+            store: self,
+            next: 0
+        }
     }
 }
 
+pub trait InheritedComponent<const KEY: u64> {
+    type Component;
+}
+
+pub const fn component_key(name: &str) -> u64 {
+    let bytes = name.as_bytes();
+    let mut hash = 0xcbf29ce484222325u64;
+    let mut i = 0;
+    while i < bytes.len() {
+        hash = (hash ^ bytes[i] as u64).wrapping_mul(0x100000001b3);
+        i += 1;
+    }
+    hash
+}
 
 #[macro_export]
 macro_rules! component_store {
     {
-        $($vis:vis struct $store_name:ident<$enum_name:ident> {
+        $($vis:vis struct $store_name:ident<$enum_name:ident> $(: $first:ident $(+ $parent:ident)*)? {
             stateless {
                 $($z_var:ident($z_ty:ty)),* $(,)?
             }
@@ -58,7 +79,7 @@ macro_rules! component_store {
 
     } => {
         $(
-            component_store!{ @single
+            $crate::component_store!{ @gather ($) [$($first $($parent)*)?] [] []
                 $vis struct $store_name<$enum_name> {
                     stateless {
                         $($z_var($z_ty),)*
@@ -71,8 +92,44 @@ macro_rules! component_store {
         )*
     };
 
+    { @gather ($d:tt) [$next:ident $($pending:ident)*] $($state:tt)* } => {
+        $next!{ @gather ($d) [$($pending)*] $($state)* }
+    };
+
     {
-        @single $vis:vis struct $store_name:ident<$enum_name:ident> {
+        @gather ($d:tt) [] [$($seen:ident)*]
+        [$($via:ident $owner:ident [$($p_z_var:ident)*] [$($p_s_var:ident)*];)*]
+        $vis:vis struct $store_name:ident<$enum_name:ident> {
+            stateless {
+                $($z_var:ident($z_ty:ty)),* $(,)?
+            }
+            stateful {
+                $($s_var:ident($s_ty:ty)),* $(,)?
+            }
+        }
+    } => {
+        $crate::component_store!{ @single ($d)
+            [
+                $($owner [$($p_z_var)*] [$($p_s_var)*];)*
+                $store_name [$($z_var)*] [$($s_var)*];
+            ]
+            $vis struct $store_name<$enum_name> {
+                stateless {
+                    $($($p_z_var(<$via as $crate::components::store::InheritedComponent<{ $crate::components::store::component_key(stringify!($p_z_var)) }>>::Component),)*)*
+                    $($z_var($z_ty),)*
+                }
+                stateful {
+                    $($($p_s_var(<$via as $crate::components::store::InheritedComponent<{ $crate::components::store::component_key(stringify!($p_s_var)) }>>::Component),)*)*
+                    $($s_var($s_ty),)*
+                }
+            }
+        }
+    };
+
+    {
+        @single ($d:tt)
+        [$($owner:ident [$($o_z_var:ident)*] [$($o_s_var:ident)*];)*]
+        $vis:vis struct $store_name:ident<$enum_name:ident> {
             stateless {
                 $($z_var:ident($z_ty:ty)),* $(,)?
             }
@@ -82,6 +139,49 @@ macro_rules! component_store {
         }
     } => {
         ::paste::paste! {
+            macro_rules! [<__ $store_name:snake _components>] {
+                { @gather $d($d state:tt)* } => {
+                    $store_name!{ @next [$($owner [$($o_z_var)*] [$($o_s_var)*];)*] $d($d state)* }
+                };
+                { @next [] ($d d2:tt) $d($d state:tt)* } => {
+                    $crate::component_store!{ @gather ($d2) $d($d state)* }
+                };
+                {
+                    @next [$d owner:ident $d z:tt $d s:tt; $d($d block:tt)*]
+                    ($d d2:tt) $d pending:tt [$d($d seen:ident)*] $d($d state:tt)*
+                } => {
+                    $store_name!{ @find $d owner [$d($d seen)*] $d z $d s [$d($d block)*] ($d2) $d pending [$d($d seen)*] $d($d state)* }
+                };
+                $(
+                    { @find $owner [$owner $d($d rest:ident)*] $d z:tt $d s:tt $d blocks:tt $d($d state:tt)* } => {
+                        $store_name!{ @next $d blocks $d($d state)* }
+                    };
+                )*
+                { @find $d owner:ident [$d other:ident $d($d rest:ident)*] $d($d state:tt)* } => {
+                    $store_name!{ @find $d owner [$d($d rest)*] $d($d state)* }
+                };
+                {
+                    @find $d owner:ident [] $d z:tt $d s:tt $d blocks:tt
+                    ($d d2:tt) $d pending:tt [$d($d seen:ident)*] [$d($d found:tt)*] $d($d state:tt)*
+                } => {
+                    $store_name!{ @next $d blocks ($d2) $d pending [$d($d seen)* $d owner] [$d($d found)* $store_name $d owner $d z $d s;] $d($d state)* }
+                };
+            }
+
+            #[allow(unused_imports)]
+            pub(crate) use [<__ $store_name:snake _components>] as $store_name;
+
+            $(
+                impl $crate::components::store::InheritedComponent<{ $crate::components::store::component_key(stringify!($z_var)) }> for $store_name {
+                    type Component = $z_ty;
+                }
+            )*
+            $(
+                impl $crate::components::store::InheritedComponent<{ $crate::components::store::component_key(stringify!($s_var)) }> for $store_name {
+                    type Component = $s_ty;
+                }
+            )*
+
             $vis enum $enum_name {
                 $($z_var($z_ty),)*
                 $($s_var($s_ty),)*

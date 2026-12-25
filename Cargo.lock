@@ -695,6 +695,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "ihdl"
+version = "0.1.0"
+
+[[package]]
 name = "ihdl-common"
 version = "0.1.0"
 dependencies = [

@@ -81,46 +81,11 @@ component_store! {
             Label(miscellaneous::Label),
         }
     }
-    pub struct CheeseUtilStore<CheeseUtilComponent> {
+    pub struct CheeseUtilAddons<CheeseUtilAddon> {
         stateless {
-            Inverter(circuitry::Inverter),
-            XorGate(circuitry::XorGate),
-            Randomizer(circuitry::Randomizer),
-            Buffer(circuitry::Buffer),
-            FastBuffer(circuitry::FastBuffer),
-            Relay(circuitry::Relay),
-
-            Peg(miscellaneous::Peg),
-            ThroughPeg(miscellaneous::ThroughPeg),
-            Socket(miscellaneous::Socket),
-            ChubbySocket(miscellaneous::ChubbySocket),
-            ThroughSocket(miscellaneous::ThroughSocket),
-            ChubbyThroughSocket(miscellaneous::ChubbyThroughSocket),
-
             KeyboardDecoder(cheese_util::input::KeyboardDecoder),
         }
         stateful {
-            Switch(input::Switch),
-            PanelSwitch(input::PanelSwitch),
-            Button(input::Button),
-            PanelButton(input::PanelButton),
-            Key(input::Key),
-            PanelKey(input::PanelKey),
-
-            // Stateful as it has an input count
-            AndGate(circuitry::AndGate),
-            Delayer(circuitry::Delayer),
-            DLatch(circuitry::DLatch),
-
-            StandingDisplay(output::StandingDisplay),
-            PanelDisplay(output::PanelDisplay),
-            Singer(output::Singer),
-            Drum(output::Drum),
-
-            CircuitBoard(miscellaneous::CircuitBoard),
-            Mount(miscellaneous::Mount),
-            Label(miscellaneous::Label),
-
             SevenSegment(cheese_util::display::SevenSegment),
             ResizeableSevenSegment(cheese_util::display::ResizeableSevenSegment),
             TextDisplay(cheese_util::display::TextDisplay),
@@ -131,6 +96,13 @@ component_store! {
             SixteenBitRam(cheese_util::memory::SixteenBitRam),
             ResizeableRam(cheese_util::memory::ResizeableRam),
             DualPortRam(cheese_util::memory::DualPortRam),
+        }
+    }
+
+    pub struct CheeseUtilStore<CheeseUtilComponent> : VanillaStore + CheeseUtilAddons {
+        stateless {}
+        stateful {
+
         }
     }
 }
