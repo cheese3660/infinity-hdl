@@ -697,6 +697,9 @@ dependencies = [
 [[package]]
 name = "ihdl"
 version = "0.1.0"
+dependencies = [
+ "bumpalo",
+]
 
 [[package]]
 name = "ihdl-common"
