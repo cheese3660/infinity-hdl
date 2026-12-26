@@ -58,6 +58,9 @@ toml = "1.2.3+spec-1.1.0"
 walkdir = "3.1.1"
 globset = "0.4.22"
 bumpalo = "3.20.4"
+lasso = "0.7.3"
+unescape_zero_copy = "2.4.0"
+strum = { version = "0.28.0", features = ["derive"] }
 zip = { version = "9.10.0" }
 clap = { version = "4.6.10", features = ["derive"] }
 serde = { version = "1.0.230", features = ["derive"] }

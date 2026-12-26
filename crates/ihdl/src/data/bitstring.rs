@@ -1,5 +1,9 @@
 ﻿use bumpalo::Bump;
-use std::ops::{Bound, Index, RangeBounds};
+use std::{
+    fmt::{Display, Formatter},
+    hash::{Hash, Hasher},
+    ops::{Bound, Index, RangeBounds}
+};
 
 /// A copyable bit-string that represents 3 state logic
 #[derive(Debug, Clone, Copy)]
@@ -358,7 +362,7 @@ impl<'alloc> BitString<'alloc> {
     /// let original = BitString::from_hex("1F", &alloc);
     /// let cloned = original.clone_in(&alloc2);
     /// assert_eq!(original, cloned);
-    pub fn clone_in<'a>(&self, alloc: &'a Bump) -> BitString<'a> {
+    pub fn clone_in(self, alloc: &Bump) -> BitString<'_> {
         BitString {
             len: self.len,
             dont_care: alloc.alloc_slice_copy(self.dont_care),
@@ -393,7 +397,7 @@ impl<'alloc> BitString<'alloc> {
     /// let test = BitString::from_hex("67", &alloc);
     /// test.at(43);
     /// ```
-    pub fn at(&self, bit: usize) -> Option<bool> {
+    pub fn at(self, bit: usize) -> Option<bool> {
         if bit >= self.len {
             panic!("Index out of bounds");
         }
@@ -446,7 +450,7 @@ impl<'alloc> BitString<'alloc> {
     /// let test = BitString::from_hex("420", &alloc);
     /// test.index(3..44154323, &alloc);
     /// ```
-    pub fn index<'a>(&self, range: impl RangeBounds<usize>, alloc: &'a Bump) -> BitString<'a> {
+    pub fn index(self, range: impl RangeBounds<usize>, alloc: &Bump) -> BitString<'_> {
         let start = match range.start_bound() {
             Bound::Included(&n) => n,
             Bound::Excluded(&n) => n + 1,
@@ -554,7 +558,7 @@ impl<'alloc> BitString<'alloc> {
     ///
     /// BitString::from_binary("00", &alloc).and(BitString::from_binary("000", &alloc), &alloc);
     /// ```
-    pub fn and<'b>(&self, other: BitString, alloc: &'b Bump) -> BitString<'b> {
+    pub fn and<'b>(self, other: BitString, alloc: &'b Bump) -> BitString<'b> {
         if self.len != other.len {
             panic!("Lengths do not match!");
         }
@@ -629,7 +633,7 @@ impl<'alloc> BitString<'alloc> {
     ///
     /// BitString::from_binary("00", &alloc).or(BitString::from_binary("000", &alloc), &alloc);
     /// ```
-    pub fn or<'b>(&self, other: BitString, alloc: &'b Bump) -> BitString<'b> {
+    pub fn or<'b>(self, other: BitString, alloc: &'b Bump) -> BitString<'b> {
         if self.len != other.len {
             panic!("Lengths do not match!");
         }
@@ -704,7 +708,7 @@ impl<'alloc> BitString<'alloc> {
     ///
     /// BitString::from_binary("00", &alloc).xor(BitString::from_binary("000", &alloc), &alloc);
     /// ```
-    pub fn xor<'b>(&self, other: BitString, alloc: &'b Bump) -> BitString<'b> {
+    pub fn xor<'b>(self, other: BitString, alloc: &'b Bump) -> BitString<'b> {
         if self.len != other.len {
             panic!("Lengths do not match!");
         }
@@ -746,7 +750,7 @@ impl<'alloc> BitString<'alloc> {
     ///     BitString::from_binary("0011_xx00", &alloc)
     /// )
     /// ```
-    pub fn not<'a>(&self, alloc: &'a Bump) -> BitString<'a> {
+    pub fn not(self, alloc: &Bump) -> BitString<'_> {
         BitString {
             len: self.len,
             bits: alloc.alloc_slice_fill_iter(
@@ -783,7 +787,7 @@ impl<'alloc> BitString<'alloc> {
     /// assert!(BitString::from_hex("45", &alloc).matches(BitString::from_hex("4X", &alloc)));
     /// assert!(BitString::from_hex("4A", &alloc).matches(BitString::from_hex("4X", &alloc)));
     /// ```
-    pub fn matches(&self, other: BitString) -> bool {
+    pub fn matches(self, other: BitString) -> bool {
         if self.len != other.len {
             return false;
         }
@@ -829,7 +833,7 @@ impl<'alloc> BitString<'alloc> {
     ///     BitString::from_hex("23", &alloc)
     /// )
     /// ```
-    pub fn concat<'b>(&self, other: BitString, alloc: &'b Bump) -> BitString<'b> {
+    pub fn concat<'b>(self, other: BitString, alloc: &'b Bump) -> BitString<'b> {
         let word_bits = usize::BITS as usize;
         let len_bits = self.len + other.len;
         let len = len_bits.div_ceil(word_bits);
@@ -912,6 +916,23 @@ impl<'alloc> BitString<'alloc> {
             dont_care
         }
     }
+
+    /// Create an iterator that iterates over this bitstring efficiently.
+    pub fn iter(self) -> BitStringIter<'alloc> {
+        BitStringIter {
+            bs: self,
+            cur_remaining: 0,
+            cur_d: 0,
+            cur_b: 0,
+            bits_remaining: self.len(),
+            index: 0
+        }
+    }
+
+    /// Get the length of this bitstring
+    pub fn len(self) -> usize {
+        self.len
+    }
 }
 
 impl Index<usize> for BitString<'_> {
@@ -929,8 +950,8 @@ impl Index<usize> for BitString<'_> {
     }
 }
 
-impl<'a, 'b> PartialEq<BitString<'b>> for BitString<'a> {
-    fn eq(&self, other: &BitString<'b>) -> bool {
+impl PartialEq for BitString<'_> {
+    fn eq(&self, other: &Self) -> bool {
         if self.len != other.len {
             return false;
         }
@@ -956,5 +977,87 @@ impl<'a, 'b> PartialEq<BitString<'b>> for BitString<'a> {
         let mask = (1usize << rem) - 1;
         ((self.bits[full_words] ^ other.bits[full_words]) & mask) == 0
             && ((self.dont_care[full_words] ^ other.dont_care[full_words]) & mask) == 0
+    }
+}
+
+impl<'a> Eq for BitString<'a> {}
+
+// We need to do a custom "hash implementation" as data might be trailing off the end
+impl<'a> Hash for BitString<'a> {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.len.hash(state);
+
+        let word_bits = usize::BITS as usize;
+        let full_words = self.len / word_bits;
+        let rem = self.len % word_bits;
+
+        for i in 0..full_words {
+            self.bits[i].hash(state);
+            self.dont_care[i].hash(state);
+        }
+        if rem == 0 {
+            return;
+        }
+        let mask = (1usize << rem) - 1;
+        (self.bits[full_words] & mask).hash(state);
+        (self.dont_care[full_words] & mask).hash(state);
+    }
+}
+
+impl Display for BitString<'_> {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        // Unfortunately we have to reverse iterate it here, and I really don't want
+        // to have to implement double ended iter just yet
+        for v in self.iter().collect::<Vec<_>>().into_iter().rev() {
+            match v {
+                Some(false) => write!(f, "0")?,
+                Some(true) => write!(f, "1")?,
+                None => write!(f, "x")?
+            }
+        }
+        Ok(())
+    }
+}
+
+pub struct BitStringIter<'a> {
+    bs: BitString<'a>,
+    index: usize,
+    bits_remaining: usize,
+    cur_b: usize,
+    cur_d: usize,
+    cur_remaining: u32
+}
+
+impl Iterator for BitStringIter<'_> {
+    type Item = Option<bool>;
+    fn next(&mut self) -> Option<Self::Item> {
+        if self.bits_remaining == 0 {
+            return None;
+        }
+        if self.cur_remaining == 0 {
+            self.cur_b = self.bs.bits[self.index];
+            self.cur_d = self.bs.dont_care[self.index];
+            self.index += 1;
+            self.cur_remaining = usize::BITS;
+        }
+
+        let d = (self.cur_d & 1) == 1;
+        let b = (self.cur_b & 1) == 1;
+        self.bits_remaining -= 1;
+        self.cur_remaining -= 1;
+        self.cur_d >>= 1;
+        self.cur_b >>= 1;
+        Some(if d { None } else { Some(b) })
+    }
+}
+
+#[cfg(test)]
+pub mod tests {
+    use super::*;
+
+    #[test]
+    pub fn bitstring_to_string_round_trips() {
+        let alloc = Bump::new();
+        assert_eq!(BitString::from_binary("10x", &alloc).to_string(), "10x");
     }
 }

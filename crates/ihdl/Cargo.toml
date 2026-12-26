@@ -12,6 +12,11 @@ rust-version.workspace = true
 
 [dependencies]
 bumpalo.workspace = true
+pretty.workspace = true
+ptree.workspace = true
+lasso.workspace = true
+unescape_zero_copy.workspace = true
+strum.workspace = true
 
 [lints]
 workspace = true
