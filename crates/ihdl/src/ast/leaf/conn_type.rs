@@ -63,3 +63,21 @@ impl AstNode for ConnectionType {
         builder.leaf(self.value);
     }
 }
+
+#[macro_export]
+macro_rules! connection_type {
+    ($($value:ident)|+) => {
+        $crate::ast::leaf::conn_type::ConnectionType {
+            value: $($crate::ast::leaf::conn_type::ConnType::$value)|+,
+            ..
+        }
+    };
+
+    ($value:pat) => {
+        $crate::ast::leaf::conn_type::ConnectionType {
+            value: $value,
+            ..
+        }
+    }
+}
+pub use connection_type;

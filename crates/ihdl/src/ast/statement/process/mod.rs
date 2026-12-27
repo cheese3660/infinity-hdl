@@ -227,3 +227,32 @@ impl AstNode for ParsedProcess<'_> {
         builder.end_child();
     }
 }
+
+#[macro_export]
+macro_rules! top_level_process_statement {
+    ($variant:ident, $statement:pat) => {
+        $crate::ast::statement::process::ParsedTopLevelProcessStatement::$variant($statement)
+    }
+}
+pub use top_level_process_statement;
+
+#[macro_export]
+macro_rules! process_statement {
+    ($variant:ident, $statement:pat) => {
+        $crate::ast::statement::process::ParsedProcessStatement::$variant($statement)
+    }
+}
+pub use process_statement;
+
+#[macro_export]
+macro_rules! process {
+    ($name:pat, $sensitivity:pat, $body:pat) => {
+        $crate::ast::statement::process::ParsedProcess {
+            name: $name,
+            sensitivity: $sensitivity,
+            body: $body,
+            ..
+        }
+    }
+}
+pub use process;

@@ -44,3 +44,15 @@ impl AstNode for ParsedVarInit<'_> {
         builder.end_child();
     }
 }
+
+#[macro_export]
+macro_rules! var_init {
+    ($name:pat, $init:pat) => {
+        $crate::ast::statement::process::var_init::ParsedVarInit {
+            name: $name,
+            init: $init,
+            ..
+        }
+    }
+}
+pub use var_init;

@@ -41,3 +41,15 @@ impl AstNode for ParsedVectorType<'_> {
         builder.end_child();
     }
 }
+
+#[macro_export]
+macro_rules! vector_type {
+    ($base:pat, $bounds:pat) => {
+        $crate::ast::types::ParsedType::Vector($crate::ast::types::vector::ParsedVectorType {
+            base: $base,
+            bounds: $bounds,
+            ..
+        })
+    }
+}
+pub use vector_type;

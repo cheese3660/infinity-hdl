@@ -41,3 +41,15 @@ impl AstNode for ParsedGeneric<'_> {
         builder.end_child();
     }
 }
+
+#[macro_export]
+macro_rules! generic {
+    ($name:pat, $value:pat) => {
+        $crate::ast::statement::module::entity::generic::ParsedGeneric {
+            name: $name,
+            value: $value,
+            ..
+        }
+    }
+}
+pub use generic;

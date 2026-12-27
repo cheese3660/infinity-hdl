@@ -87,3 +87,23 @@ impl AstNode for ParsedUnary<'_> {
         builder.end_child();
     }
 }
+
+#[macro_export]
+macro_rules! unary {
+    ($($operation:ident)|+, $operand:pat) => {
+        $crate::ast::expression::ParsedExpression::Unary(&$crate::ast::unary::ParsedUnary {
+            operation: $($crate::ast::unary::UnaryOperation::$operation)|+,
+            operand: $operand,
+            ..
+        })
+    };
+
+    ($operation:pat, $operand:pat) => {
+        $crate::ast::expression::ParsedExpression::Unary(&$crate::ast::unary::ParsedUnary {
+            operation: $operation,
+            operand: $operand,
+            ..
+        })
+    }
+}
+pub use unary;

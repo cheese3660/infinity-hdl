@@ -100,3 +100,14 @@ impl AstNode for Number {
         builder.leaf(self);
     }
 }
+
+#[macro_export]
+macro_rules! number {
+    ($value:pat) => {
+        $crate::ast::leaf::number::Number {
+            value: $value,
+            ..
+        }
+    }
+}
+pub use number;

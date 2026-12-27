@@ -65,3 +65,21 @@ impl AstNode for Direction {
         builder.leaf(self.value);
     }
 }
+
+#[macro_export]
+macro_rules! direction {
+    ($($value:ident)|+) => {
+        $crate::ast::leaf::direction::Direction {
+            value: $($crate::ast::leaf::direction::Dir::$value)|+,
+            ..
+        }
+    };
+
+    ($value:pat) => {
+        $crate::ast::leaf::direction::Direction {
+            value: $value,
+            ..
+        }
+    }
+}
+pub use direction;

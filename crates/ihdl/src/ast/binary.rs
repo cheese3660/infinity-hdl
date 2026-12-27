@@ -159,3 +159,25 @@ impl AstNode for ParsedBinary<'_> {
         builder.end_child();
     }
 }
+
+#[macro_export]
+macro_rules! binary {
+    ($($operation:ident)|+, $lhs:pat, $rhs:pat) => {
+        $crate::ast::expression::ParsedExpression::Binary(&$crate::ast::binary::ParsedBinary {
+            operation: $($crate::ast::binary::ParsedBinaryOperation::$operation)|+,
+            lhs: $lhs,
+            rhs: $rhs,
+            ..
+        })
+    };
+
+    ($operation:pat, $lhs:pat, $rhs:pat) => {
+        $crate::ast::expression::ParsedExpression::Binary(&$crate::ast::binary::ParsedBinary {
+            operation: $operation,
+            lhs: $lhs,
+            rhs: $rhs,
+            ..
+        })
+    }
+}
+pub use binary;

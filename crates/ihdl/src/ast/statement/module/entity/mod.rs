@@ -94,3 +94,17 @@ impl AstNode for ParsedEntity<'_> {
         builder.end_child();
     }
 }
+
+#[macro_export]
+macro_rules! entity {
+    ($name:pat, $template:pat, $generics:pat, $connections:pat) => {
+        $crate::ast::statement::module::entity::ParsedEntity {
+            name: $name,
+            template: $template,
+            generics: $generics,
+            connections: $connections,
+            ..
+        }
+    }
+}
+pub use entity;

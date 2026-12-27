@@ -42,3 +42,15 @@ impl AstNode for ParsedRoute<'_> {
         builder.end_child();
     }
 }
+
+#[macro_export]
+macro_rules! route {
+    ($left:pat, $right:pat) => {
+        $crate::ast::statement::route::ParsedRoute {
+            left: $left,
+            right: $right,
+            ..
+        }
+    }
+}
+pub use route;

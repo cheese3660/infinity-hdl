@@ -57,3 +57,19 @@ impl AstNode for ParseError {
         builder.leaf("Error");
     }
 }
+
+#[macro_export]
+macro_rules! nop {
+    () => {
+        $crate::ast::statement::Nop { .. }
+    }
+}
+pub use nop;
+
+#[macro_export]
+macro_rules! parse_error {
+    () => {
+        $crate::ast::statement::ParseError { .. }
+    }
+}
+pub use parse_error;

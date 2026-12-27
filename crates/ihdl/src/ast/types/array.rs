@@ -50,3 +50,15 @@ impl AstNode for ParsedArrayType<'_> {
         builder.end_child();
     }
 }
+
+#[macro_export]
+macro_rules! array_type {
+    ($base:pat, $length:pat) => {
+        $crate::ast::types::ParsedType::Array(&$crate::ast::types::array::ParsedArrayType {
+            base: $base,
+            length: $length,
+            ..
+        })
+    }
+}
+pub use array_type;

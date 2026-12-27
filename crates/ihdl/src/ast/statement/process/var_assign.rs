@@ -42,3 +42,15 @@ impl AstNode for ParsedVarAssign<'_> {
         builder.end_child();
     }
 }
+
+#[macro_export]
+macro_rules! var_assign {
+    ($left:pat, $right:pat) => {
+        $crate::ast::statement::process::var_assign::ParsedVarAssign {
+            left: $left,
+            right: $right,
+            ..
+        }
+    }
+}
+pub use var_assign;

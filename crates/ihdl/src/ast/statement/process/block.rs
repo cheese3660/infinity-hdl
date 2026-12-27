@@ -50,3 +50,14 @@ impl AstNode for ParsedBlock<'_> {
         builder.end_child();
     }
 }
+
+#[macro_export]
+macro_rules! block {
+    ($stmts:pat) => {
+        $crate::ast::statement::process::block::ParsedBlock {
+            stmts: $stmts,
+            ..
+        }
+    }
+}
+pub use block;

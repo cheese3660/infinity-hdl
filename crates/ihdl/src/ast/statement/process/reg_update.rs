@@ -42,3 +42,15 @@ impl AstNode for ParsedRegUpdate<'_> {
         builder.end_child();
     }
 }
+
+#[macro_export]
+macro_rules! reg_update {
+    ($left:pat, $right:pat) => {
+        $crate::ast::statement::process::reg_update::ParsedRegUpdate {
+            left: $left,
+            right: $right,
+            ..
+        }
+    }
+}
+pub use reg_update;

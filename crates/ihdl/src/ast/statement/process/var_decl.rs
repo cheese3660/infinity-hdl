@@ -44,3 +44,15 @@ impl AstNode for ParsedVarDecl<'_> {
         builder.end_child();
     }
 }
+
+#[macro_export]
+macro_rules! var_decl {
+    ($name:pat, $ty:pat) => {
+        $crate::ast::statement::process::var_decl::ParsedVarDecl {
+            name: $name,
+            ty: $ty,
+            ..
+        }
+    }
+}
+pub use var_decl;

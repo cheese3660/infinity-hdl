@@ -99,3 +99,27 @@ impl AstNode for ParsedMatchArm<'_> {
         builder.end_child();
     }
 }
+
+#[macro_export]
+macro_rules! match_statement {
+    ($condition:pat, $arms:pat) => {
+        $crate::ast::statement::process::match_statement::ParsedMatch {
+            condition: $condition,
+            arms: $arms,
+            ..
+        }
+    }
+}
+pub use match_statement;
+
+#[macro_export]
+macro_rules! match_arm {
+    ($conditions:pat, $action:pat) => {
+        $crate::ast::statement::process::match_statement::ParsedMatchArm {
+            conditions: $conditions,
+            action: $action,
+            ..
+        }
+    }
+}
+pub use match_arm;

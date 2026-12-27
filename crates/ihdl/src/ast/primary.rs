@@ -140,3 +140,53 @@ impl AstNode for ParsedPrimary<'_> {
         }
     }
 }
+
+#[macro_export]
+macro_rules! reference {
+    ($name:pat) => {
+        $crate::ast::expression::ParsedExpression::Primary(
+            $crate::ast::primary::ParsedPrimary::Reference($name)
+        )
+    }
+}
+pub use reference;
+
+#[macro_export]
+macro_rules! number_literal {
+    ($number:pat) => {
+        $crate::ast::expression::ParsedExpression::Primary(
+            $crate::ast::primary::ParsedPrimary::Number($number)
+        )
+    }
+}
+pub use number_literal;
+
+#[macro_export]
+macro_rules! string_literal {
+    ($string:pat) => {
+        $crate::ast::expression::ParsedExpression::Primary(
+            $crate::ast::primary::ParsedPrimary::String($string)
+        )
+    }
+}
+pub use string_literal;
+
+#[macro_export]
+macro_rules! bstring_literal {
+    ($bstring:pat) => {
+        $crate::ast::expression::ParsedExpression::Primary(
+            $crate::ast::primary::ParsedPrimary::BitString($bstring)
+        )
+    }
+}
+pub use bstring_literal;
+
+#[macro_export]
+macro_rules! nil_literal {
+    () => {
+        $crate::ast::expression::ParsedExpression::Primary(
+            $crate::ast::primary::ParsedPrimary::Nil(_)
+        )
+    }
+}
+pub use nil_literal;

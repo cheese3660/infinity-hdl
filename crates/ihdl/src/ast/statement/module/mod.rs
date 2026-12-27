@@ -95,3 +95,11 @@ impl AstNode for ParsedModuleStatement<'_> {
 }
 
 pub type ParsedAttributedModuleStatement<'a> = ParsedAttributed<'a, ParsedModuleStatement<'a>>;
+
+#[macro_export]
+macro_rules! module_statement {
+    ($variant:ident, $statement:pat) => {
+        $crate::ast::statement::module::ParsedModuleStatement::$variant($statement)
+    }
+}
+pub use module_statement;

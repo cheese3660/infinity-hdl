@@ -52,3 +52,11 @@ impl AstNode for Nil {
         builder.leaf("nil");
     }
 }
+
+#[macro_export]
+macro_rules! nil {
+    () => {
+        $crate::ast::leaf::nil::Nil { .. }
+    }
+}
+pub use nil;

@@ -49,3 +49,15 @@ impl AstNode for ParsedImport<'_> {
         builder.end_child();
     }
 }
+
+#[macro_export]
+macro_rules! import {
+    ($path:pat, $name:pat) => {
+        $crate::ast::statement::module::import::ParsedImport {
+            path: $path,
+            name: $name,
+            ..
+        }
+    }
+}
+pub use import;

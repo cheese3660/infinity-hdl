@@ -60,3 +60,15 @@ impl AstNode for ParsedModule<'_> {
 }
 
 pub type ParsedRoot<'a> = ParsedAttributed<'a, ParsedModule<'a>>;
+
+#[macro_export]
+macro_rules! module {
+    ($path:pat, $statements:pat) => {
+        $crate::ast::root::ParsedModule {
+            path: $path,
+            statements: $statements,
+            ..
+        }
+    }
+}
+pub use module;

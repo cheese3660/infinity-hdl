@@ -54,3 +54,16 @@ impl AstNode for ParsedPort<'_> {
         builder.end_child();
     }
 }
+
+#[macro_export]
+macro_rules! port {
+    ($direction:pat, $name:pat, $ty:pat) => {
+        $crate::ast::statement::module::port::ParsedPort {
+            direction: $direction,
+            name: $name,
+            ty: $ty,
+            ..
+        }
+    }
+}
+pub use port;

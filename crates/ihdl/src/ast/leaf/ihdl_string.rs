@@ -67,3 +67,14 @@ impl AstNode for IhdlString {
         builder.leaf(format_args!("\"{str}\""));
     }
 }
+
+#[macro_export]
+macro_rules! string {
+    ($value:pat) => {
+        $crate::ast::leaf::ihdl_string::IhdlString {
+            value: $value,
+            ..
+        }
+    }
+}
+pub use string;

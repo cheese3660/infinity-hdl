@@ -238,16 +238,14 @@ pub fn expression<'src, 'ctx: 'src, 'ast: 'src>()
 pub mod tests {
     use super::*;
     use crate::{
-        ast::leaf::number::Number,
-        parser::{
-            assert_ast,
-            assert_rejects,
-            binary,
-            reference,
-            round_trip,
-            ternary,
-            unary,
+        ast::{
+            binary::binary,
+            leaf::number::Number,
+            primary::{nil_literal, reference},
+            ternary::ternary,
+            unary::unary,
         },
+        parser::{assert_ast, assert_rejects, round_trip},
     };
 
     #[test]
@@ -432,8 +430,8 @@ pub mod tests {
             "* * *",
             binary!(
                 Multiply,
-                ParsedExpression::Primary(ParsedPrimary::Nil(_)),
-                ParsedExpression::Primary(ParsedPrimary::Nil(_))
+                nil_literal!(),
+                nil_literal!()
             )
         );
     }

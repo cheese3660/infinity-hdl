@@ -80,3 +80,28 @@ impl AstNode for BaseParsedTy {
         }
     }
 }
+
+#[macro_export]
+macro_rules! base_type {
+    (Named, $name:pat) => {
+        $crate::ast::types::base::BaseParsedTy {
+            ty: $crate::ast::types::base::ParsedBaseTypeTy::Named($name),
+            ..
+        }
+    };
+
+    ($($ty:ident)|+) => {
+        $crate::ast::types::base::BaseParsedTy {
+            ty: $($crate::ast::types::base::ParsedBaseTypeTy::$ty)|+,
+            ..
+        }
+    };
+
+    ($ty:pat) => {
+        $crate::ast::types::base::BaseParsedTy {
+            ty: $ty,
+            ..
+        }
+    }
+}
+pub use base_type;

@@ -45,3 +45,15 @@ impl AstNode for ParsedCast<'_> {
         builder.end_child();
     }
 }
+
+#[macro_export]
+macro_rules! cast {
+    ($value:pat, $to:pat) => {
+        $crate::ast::expression::ParsedExpression::Cast(&$crate::ast::cast::ParsedCast {
+            value: $value,
+            to: $to,
+            ..
+        })
+    }
+}
+pub use cast;

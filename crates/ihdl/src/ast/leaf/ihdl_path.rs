@@ -55,3 +55,14 @@ impl AstNode for IhdlPath<'_> {
         builder.end_child();
     }
 }
+
+#[macro_export]
+macro_rules! ihdl_path {
+    ($terms:pat) => {
+        $crate::ast::leaf::ihdl_path::IhdlPath {
+            terms: $terms,
+            ..
+        }
+    }
+}
+pub use ihdl_path;

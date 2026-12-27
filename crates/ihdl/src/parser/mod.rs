@@ -266,58 +266,6 @@ macro_rules! assert_rejects {
 }
 
 #[cfg(test)]
-macro_rules! reference {
-    ($name:pat) => {
-        $crate::ast::expression::ParsedExpression::Primary(
-            $crate::ast::primary::ParsedPrimary::Reference($name)
-        )
-    };
-}
-
-#[cfg(test)]
-macro_rules! unary {
-    ($op:ident, $operand:pat) => {
-        $crate::ast::expression::ParsedExpression::Unary($crate::ast::unary::ParsedUnary {
-            operation: $crate::ast::unary::UnaryOperation::$op,
-            operand: $operand,
-            ..
-        })
-    };
-}
-
-#[cfg(test)]
-macro_rules! binary {
-    ($op:ident, $lhs:pat, $rhs:pat) => {
-        $crate::ast::expression::ParsedExpression::Binary($crate::ast::binary::ParsedBinary {
-            operation: $crate::ast::binary::ParsedBinaryOperation::$op,
-            lhs: $lhs,
-            rhs: $rhs,
-            ..
-        })
-    };
-}
-
-#[cfg(test)]
-macro_rules! ternary {
-    ($on_true:pat, $condition:pat) => {
-        $crate::parser::ternary!(@impl $on_true, $condition, None)
-    };
-
-    ($on_true:pat, $condition:pat, $on_false:pat) => {
-        $crate::parser::ternary!(@impl $on_true, $condition, Some($on_false))
-    };
-
-    (@impl $on_true:pat, $condition:pat, $on_false:pat) => {
-        $crate::ast::expression::ParsedExpression::Ternary($crate::ast::ternary::ParsedTernary {
-            on_true: $on_true,
-            condition: $condition,
-            on_false: $on_false,
-            ..
-        })
-    };
-}
-
-#[cfg(test)]
 pub(crate) trait AssertText {
     fn assert_text(&self, rodeo: &Rodeo) -> String;
 }
@@ -357,12 +305,4 @@ pub(crate) use assert_ast;
 #[cfg(test)]
 pub(crate) use assert_rejects;
 #[cfg(test)]
-pub(crate) use binary;
-#[cfg(test)]
-pub(crate) use reference;
-#[cfg(test)]
 pub(crate) use round_trip;
-#[cfg(test)]
-pub(crate) use ternary;
-#[cfg(test)]
-pub(crate) use unary;

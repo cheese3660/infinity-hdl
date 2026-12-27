@@ -48,3 +48,11 @@ impl AstNode for ParsedType<'_> {
         }
     }
 }
+
+#[macro_export]
+macro_rules! scalar_type {
+    ($base:pat) => {
+        $crate::ast::types::ParsedType::Base($base)
+    }
+}
+pub use scalar_type;

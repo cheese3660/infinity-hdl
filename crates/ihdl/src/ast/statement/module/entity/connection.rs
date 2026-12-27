@@ -50,3 +50,16 @@ impl AstNode for ParsedConnection<'_> {
         builder.end_child();
     }
 }
+
+#[macro_export]
+macro_rules! connection {
+    ($name:pat, $ty:pat, $link:pat) => {
+        $crate::ast::statement::module::entity::connection::ParsedConnection {
+            name: $name,
+            ty: $ty,
+            link: $link,
+            ..
+        }
+    }
+}
+pub use connection;

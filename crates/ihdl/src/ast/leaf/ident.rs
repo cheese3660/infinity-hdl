@@ -65,3 +65,14 @@ impl AstNode for Ident {
         builder.leaf(&context[self.name]);
     }
 }
+
+#[macro_export]
+macro_rules! ident {
+    ($name:pat) => {
+        $crate::ast::leaf::ident::Ident {
+            name: $name,
+            ..
+        }
+    }
+}
+pub use ident;

@@ -44,3 +44,15 @@ impl AstNode for ParsedConstant<'_> {
         builder.end_child();
     }
 }
+
+#[macro_export]
+macro_rules! constant {
+    ($name:pat, $init:pat) => {
+        $crate::ast::statement::constant::ParsedConstant {
+            name: $name,
+            init: $init,
+            ..
+        }
+    }
+}
+pub use constant;

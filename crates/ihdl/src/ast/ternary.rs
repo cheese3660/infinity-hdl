@@ -80,3 +80,24 @@ impl AstNode for ParsedTernary<'_> {
         builder.end_child();
     }
 }
+
+#[macro_export]
+macro_rules! ternary {
+    ($on_true:pat, $condition:pat) => {
+        $crate::ternary!(@impl $on_true, $condition, None)
+    };
+
+    ($on_true:pat, $condition:pat, $on_false:pat) => {
+        $crate::ternary!(@impl $on_true, $condition, Some($on_false))
+    };
+
+    (@impl $on_true:pat, $condition:pat, $on_false:pat) => {
+        $crate::ast::expression::ParsedExpression::Ternary(&$crate::ast::ternary::ParsedTernary {
+            on_true: $on_true,
+            condition: $condition,
+            on_false: $on_false,
+            ..
+        })
+    }
+}
+pub use ternary;

@@ -53,3 +53,16 @@ impl AstNode for ParsedForLoop<'_> {
         builder.end_child();
     }
 }
+
+#[macro_export]
+macro_rules! for_loop {
+    ($variable:pat, $range:pat, $body:pat) => {
+        $crate::ast::statement::process::for_loop::ParsedForLoop {
+            variable: $variable,
+            range: $range,
+            body: $body,
+            ..
+        }
+    }
+}
+pub use for_loop;

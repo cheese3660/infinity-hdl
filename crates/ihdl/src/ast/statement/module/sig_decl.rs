@@ -44,3 +44,15 @@ impl AstNode for ParsedSigDecl<'_> {
         builder.end_child();
     }
 }
+
+#[macro_export]
+macro_rules! sig_decl {
+    ($name:pat, $ty:pat) => {
+        $crate::ast::statement::module::sig_decl::ParsedSigDecl {
+            name: $name,
+            ty: $ty,
+            ..
+        }
+    }
+}
+pub use sig_decl;

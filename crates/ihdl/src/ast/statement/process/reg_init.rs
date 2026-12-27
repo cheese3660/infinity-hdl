@@ -44,3 +44,15 @@ impl AstNode for ParsedRegInit<'_> {
         builder.end_child();
     }
 }
+
+#[macro_export]
+macro_rules! reg_init {
+    ($name:pat, $init:pat) => {
+        $crate::ast::statement::process::reg_init::ParsedRegInit {
+            name: $name,
+            init: $init,
+            ..
+        }
+    }
+}
+pub use reg_init;

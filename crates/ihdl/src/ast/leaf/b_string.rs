@@ -65,3 +65,14 @@ impl AstNode for BString<'_> {
         builder.leaf(format_args!("b'{self}'"));
     }
 }
+
+#[macro_export]
+macro_rules! bstring {
+    ($value:pat) => {
+        $crate::ast::leaf::b_string::BString {
+            value: $value,
+            ..
+        }
+    }
+}
+pub use bstring;

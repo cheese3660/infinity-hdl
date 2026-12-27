@@ -119,3 +119,27 @@ impl<T: PartialEq + Eq + Hash + Copy + AstNode<Context = lasso::Rodeo>> AstNode
         }
     }
 }
+
+#[macro_export]
+macro_rules! attribute {
+    ($name:pat, $args:pat) => {
+        $crate::ast::attribute::ParsedAttribute {
+            name: $name,
+            args: $args,
+            ..
+        }
+    }
+}
+pub use attribute;
+
+#[macro_export]
+macro_rules! attributed {
+    ($attrs:pat, $original:pat) => {
+        $crate::ast::attribute::ParsedAttributed {
+            attrs: $attrs,
+            original: $original,
+            ..
+        }
+    }
+}
+pub use attributed;

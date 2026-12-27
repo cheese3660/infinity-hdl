@@ -44,3 +44,15 @@ impl AstNode for ParsedRegDecl<'_> {
         builder.end_child();
     }
 }
+
+#[macro_export]
+macro_rules! reg_decl {
+    ($name:pat, $ty:pat) => {
+        $crate::ast::statement::process::reg_decl::ParsedRegDecl {
+            name: $name,
+            ty: $ty,
+            ..
+        }
+    }
+}
+pub use reg_decl;

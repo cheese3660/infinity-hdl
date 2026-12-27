@@ -44,3 +44,15 @@ impl AstNode for ParsedSigInit<'_> {
         builder.end_child();
     }
 }
+
+#[macro_export]
+macro_rules! sig_init {
+    ($name:pat, $init:pat) => {
+        $crate::ast::statement::module::sig_init::ParsedSigInit {
+            name: $name,
+            init: $init,
+            ..
+        }
+    }
+}
+pub use sig_init;

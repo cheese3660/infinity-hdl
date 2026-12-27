@@ -81,3 +81,25 @@ impl AstNode for ParsedIf<'_> {
         builder.end_child();
     }
 }
+
+#[macro_export]
+macro_rules! if_statement {
+    ($condition:pat, $then:pat, $elifs:pat) => {
+        $crate::if_statement!(@impl $condition, $then, $elifs, None)
+    };
+
+    ($condition:pat, $then:pat, $elifs:pat, $els:pat) => {
+        $crate::if_statement!(@impl $condition, $then, $elifs, Some($els))
+    };
+
+    (@impl $condition:pat, $then:pat, $elifs:pat, $els:pat) => {
+        $crate::ast::statement::process::if_statement::ParsedIf {
+            condition: $condition,
+            then: $then,
+            elifs: $elifs,
+            els: $els,
+            ..
+        }
+    }
+}
+pub use if_statement;
