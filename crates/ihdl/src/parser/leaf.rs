@@ -13,7 +13,7 @@
     lexer::TokenData,
     parser::{Extra, PInput, TokenStream},
 };
-use chumsky::{prelude::*, primitive::select};
+use chumsky::prelude::*;
 use std::borrow::Cow;
 use unescape_zero_copy::unescape_default;
 
