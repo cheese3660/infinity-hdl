@@ -238,23 +238,17 @@ pub fn expression<'src, 'ctx: 'src, 'ast: 'src>()
 pub mod tests {
     use super::*;
     use crate::{
-        ast::{AstNode, leaf::number::Number},
+        ast::leaf::number::Number,
         parser::{
-            AssertText,
-            Bump,
-            PState,
-            Rodeo,
-            SimpleState,
             assert_ast,
             assert_rejects,
             binary,
-            parse,
             reference,
             round_trip,
             ternary,
-            unary
-}
-};
+            unary,
+        },
+    };
 
     #[test]
     pub fn primaries_parse_as_they_are() {
@@ -302,11 +296,11 @@ pub mod tests {
 
     macro_rules! assert_groups {
         ($source:expr, $grouped:expr) => {{
-            let alloc = Bump::new();
-            let mut rodeo = Rodeo::new();
-            let mut state = SimpleState(PState::new(&mut rodeo, &alloc));
-            let parsed = parse(None, $source, &mut state, expression()).unwrap();
-            let grouped = parse(None, $grouped, &mut state, expression()).unwrap();
+            let alloc = ::bumpalo::Bump::new();
+            let mut rodeo = ::lasso::Rodeo::new();
+            let mut state = ::chumsky::extra::SimpleState($crate::parser::PState::new(&mut rodeo, &alloc));
+            let parsed = $crate::parser::parse(None, $source, &mut state, expression()).unwrap();
+            let grouped = $crate::parser::parse(None, $grouped, &mut state, expression()).unwrap();
             assert!(
                 parsed == grouped,
                 "{} did not group as {}, got {parsed:#?}",
@@ -331,7 +325,7 @@ pub mod tests {
         assert_binary!("a == b", Equate);
         assert_binary!("a != b", NotEquate);
         assert_binary!("a || b", Alias);
-        assert_binary!("a : b", Range);
+        assert_binary!("a:b", Range);
     }
 
     #[test]
@@ -393,7 +387,7 @@ pub mod tests {
         assert_groups!("a or b or c", "(a or b) or c");
         assert_groups!("a == b != c", "(a == b) != c");
         assert_groups!("a || b || c", "(a || b) || c");
-        assert_groups!("a : b : c", "(a : b) : c");
+        assert_groups!("a:b:c", "(a:b):c");
     }
 
     #[test]
@@ -409,10 +403,10 @@ pub mod tests {
         assert_groups!("a or b xor c", "a or (b xor c)");
         assert_groups!("a == b or c", "a == (b or c)");
         assert_groups!("a || b == c", "a || (b == c)");
-        assert_groups!("a : b || c", "a : (b || c)");
+        assert_groups!("a:b || c", "a:(b || c)");
         assert_groups!(
-            "a : b if c : d else e : f",
-            "(a : b) if (c : d) else (e : f)"
+            "a:b if c:d else e:f",
+            "(a:b) if (c:d) else (e:f)"
         );
     }
 
@@ -428,7 +422,7 @@ pub mod tests {
         assert_groups!("a -1", "a - 1");
         assert_groups!("a+1", "a + 1");
         assert_groups!("a - -1", "a - (-1)");
-        assert_groups!("a[n-1:0]", "a[(n - 1) : 0]");
+        assert_groups!("a[n-1:0]", "a[(n - 1):0]");
     }
 
     #[test]
@@ -448,7 +442,7 @@ pub mod tests {
     pub fn expressions_round_trip() {
         round_trip!(@rodeo expression(), "a[b]");
         round_trip!(@rodeo expression(), "a * b / c % d + e - f .. g");
-        round_trip!(@rodeo expression(), "a and b xor c or d == e != f || g : h");
+        round_trip!(@rodeo expression(), "a and b xor c or d == e != f || g:h");
         round_trip!(@rodeo expression(), "not buffer a");
         round_trip!(@rodeo expression(), "a if b");
         round_trip!(@rodeo expression(), "a if b else c if d else e");
@@ -459,7 +453,7 @@ pub mod tests {
         round_trip!(@rodeo expression(), "a - (b - c)");
         round_trip!(@rodeo expression(), "(a + b) * c");
         round_trip!(@rodeo expression(), "(a == b) and (c == d)");
-        round_trip!(@rodeo expression(), "a : (b : c)");
+        round_trip!(@rodeo expression(), "a:(b:c)");
         round_trip!(@rodeo expression(), "(not a)[b]");
         round_trip!(@rodeo expression(), "not (a and b)");
         round_trip!(@rodeo expression(), "(a .. b)[7:0]");
@@ -479,7 +473,7 @@ pub mod tests {
         round_trip!(
             @rodeo expression(),
             "some_very_long_name + (another_very_long_name - yet_another_very_long_name) if not \
-             a_very_long_condition else the_last_very_long_name[another_very_long_name : 0]"
+             a_very_long_condition else the_last_very_long_name[another_very_long_name:0]"
         );
     }
 

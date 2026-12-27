@@ -108,18 +108,18 @@ pub fn parse<'src, 'ctx: 'src, 'ast: 'src, T>(
 #[cfg(test)]
 macro_rules! round_trip {
     (@rodeo $parser:expr, $source:expr) => {
-        round_trip!(@impl $parser, $source, state => state.rodeo)
+        $crate::parser::round_trip!(@impl $parser, $source, state => state.rodeo)
     };
 
     (@none $parser:expr, $source:expr) => {
-        round_trip!(@impl $parser, $source, state => &())
+        $crate::parser::round_trip!(@impl $parser, $source, state => &())
     };
 
     (@impl $parser:expr, $source:expr, $state:ident => $context:expr) => {{
-        let alloc = Bump::new();
-        let mut rodeo = Rodeo::new();
-        let mut $state = SimpleState(PState::new(&mut rodeo, &alloc));
-        let parsed = parse(None, $source, &mut $state, $parser);
+        let alloc = ::bumpalo::Bump::new();
+        let mut rodeo = ::lasso::Rodeo::new();
+        let mut $state = ::chumsky::extra::SimpleState($crate::parser::PState::new(&mut rodeo, &alloc));
+        let parsed = $crate::parser::parse(None, $source, &mut $state, $parser);
         let parsed = match parsed {
             Ok(parsed) => parsed,
             Err(e) => {
@@ -131,8 +131,8 @@ macro_rules! round_trip {
                 panic!("Parsing failed");
             }
         };
-        let rendered = &parsed.render($context);
-        let rted = parse(None, rendered, &mut $state, $parser);
+        let rendered = &$crate::ast::AstNode::render(parsed, $context);
+        let rted = $crate::parser::parse(None, rendered, &mut $state, $parser);
         let rted = match rted {
             Ok(rted) => rted,
             Err(e) => {
@@ -160,10 +160,10 @@ macro_rules! round_trip {
 macro_rules! assert_ast {
     ($parser:expr, $source:expr, $pattern:pat $(, $name:ident $(: ($conv:tt))? == $text:expr)* $(,)?) => {
         {
-            let alloc = Bump::new();
-            let mut rodeo = Rodeo::new();
-            let mut state = SimpleState(PState::new(&mut rodeo, &alloc));
-            let parsed = parse(None, $source, &mut state, $parser);
+            let alloc = ::bumpalo::Bump::new();
+            let mut rodeo = ::lasso::Rodeo::new();
+            let mut state = ::chumsky::extra::SimpleState($crate::parser::PState::new(&mut rodeo, &alloc));
+            let parsed = $crate::parser::parse(None, $source, &mut state, $parser);
             let parsed = match parsed {
                 Ok(parsed) => parsed,
                 Err(e) => {
@@ -178,7 +178,7 @@ macro_rules! assert_ast {
 
             match parsed {
                 $pattern => { $(
-                    assert_ast!(@assert $($conv,)? $name, $text, state.rodeo);
+                    $crate::parser::assert_ast!(@assert $($conv,)? $name, $text, state.rodeo);
 
                 )* }
                 #[allow(unreachable_patterns, reason="Allows us to assert any possible AST")]
@@ -188,7 +188,10 @@ macro_rules! assert_ast {
     };
 
     (@assert str, $name:ident, $val:expr, $rodeo:expr) => {
-        assert_eq!($name.assert_text($rodeo), $val);
+        {
+            use $crate::parser::AssertText as _;
+            assert_eq!($name.assert_text($rodeo), $val);
+        }
     };
 
     (@assert $name:ident, $val:expr, $rodeo:expr) => {
@@ -199,10 +202,10 @@ macro_rules! assert_ast {
 #[cfg(test)]
 macro_rules! assert_rejects {
     ($parser:expr, $source:expr, [$(($message:expr $(, $start:literal.. $end:literal)?)),+ $(,)?]) => {{
-        let alloc = Bump::new();
-        let mut rodeo = Rodeo::new();
-        let mut state = SimpleState(PState::new(&mut rodeo, &alloc));
-        let parsed = parse(None, $source, &mut state, $parser);
+        let alloc = ::bumpalo::Bump::new();
+        let mut rodeo = ::lasso::Rodeo::new();
+        let mut state = ::chumsky::extra::SimpleState($crate::parser::PState::new(&mut rodeo, &alloc));
+        let parsed = $crate::parser::parse(None, $source, &mut state, $parser);
         let errs = match parsed {
             Err(errs) => errs,
             Ok(res) => {
@@ -214,7 +217,7 @@ macro_rules! assert_rejects {
         };
         let mut errors: Vec<String> = Vec::new();
         let checks: Vec<(_, Option<u32>,Option<u32>)> = vec![$(
-            assert_rejects!(@tuple $message $(, $start..$end)?),
+            $crate::parser::assert_rejects!(@tuple $message $(, $start..$end)?),
         )+];
 
         for (i,(err, (msg, start, end))) in errs.iter().cloned().zip(checks.iter().cloned()).enumerate() {
@@ -296,11 +299,11 @@ macro_rules! binary {
 #[cfg(test)]
 macro_rules! ternary {
     ($on_true:pat, $condition:pat) => {
-        ternary!(@impl $on_true, $condition, None)
+        $crate::parser::ternary!(@impl $on_true, $condition, None)
     };
 
     ($on_true:pat, $condition:pat, $on_false:pat) => {
-        ternary!(@impl $on_true, $condition, Some($on_false))
+        $crate::parser::ternary!(@impl $on_true, $condition, Some($on_false))
     };
 
     (@impl $on_true:pat, $condition:pat, $on_false:pat) => {

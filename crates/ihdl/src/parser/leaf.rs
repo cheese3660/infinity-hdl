@@ -194,13 +194,7 @@ pub fn number<'src, 'ctx: 'src, 'ast: 'src>()
 #[cfg(test)]
 pub mod tests {
     use super::*;
-    use crate::{
-        ast::AstNode,
-        parser::{AssertText, PState, assert_ast, assert_rejects, parse, round_trip},
-    };
-    use bumpalo::Bump;
-    use chumsky::extra::SimpleState;
-    use lasso::Rodeo;
+    use crate::parser::{assert_ast, assert_rejects, round_trip};
 
     #[test]
     pub fn ident_parses_correctly() {
