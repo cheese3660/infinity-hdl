@@ -26,25 +26,25 @@ impl AstNode for ParsedType<'_> {
 
     fn location(self) -> Coordinate {
         match self {
-            ParsedType::Base(b) => b.location,
-            ParsedType::Vector(v) => v.location,
-            ParsedType::Array(a) => a.location
+            Self::Base(b) => b.location,
+            Self::Vector(v) => v.location,
+            Self::Array(a) => a.location
         }
     }
 
     fn to_doc<'a>(self, alloc: &'a Arena<'a>, context: &Self::Context) -> Doc<'a> {
         match self {
-            ParsedType::Base(b) => b.to_doc(alloc, context),
-            ParsedType::Vector(v) => v.to_doc(alloc, context),
-            ParsedType::Array(a) => a.to_doc(alloc, context)
+            Self::Base(b) => b.to_doc(alloc, context),
+            Self::Vector(v) => v.to_doc(alloc, context),
+            Self::Array(a) => a.to_doc(alloc, context)
         }
     }
 
     fn build_node(self, builder: &mut TreeBuilder, context: &Self::Context) {
         match self {
-            ParsedType::Base(b) => b.build_node(builder, context),
-            ParsedType::Vector(v) => v.build_node(builder, context),
-            ParsedType::Array(a) => a.build_node(builder, context)
+            Self::Base(b) => b.build_node(builder, context),
+            Self::Vector(v) => v.build_node(builder, context),
+            Self::Array(a) => a.build_node(builder, context)
         }
     }
 }

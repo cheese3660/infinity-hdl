@@ -26,3 +26,18 @@ impl<T: CloneIn + Copy> CloneIn for Option<T> {
         self.map(|x| x.clone_in(alloc))
     }
 }
+
+macro_rules! impl_clone_tuple {
+    ($($t:ident),*) => {
+        #[allow(non_snake_case, reason="Generic macro")]
+        impl<$($t: CloneIn + Copy),*> CloneIn for ($($t,)*) {
+            type Cloned<'a> = ($($t::Cloned<'a>,)*);
+            fn clone_in(self, alloc: &Bump) -> Self::Cloned<'_> {
+                let ($($t,)*) = self;
+                ($($t.clone_in(alloc),)*)
+            }
+        }
+    };
+}
+
+impl_clone_tuple!(T1, T2);

@@ -35,8 +35,8 @@ pub enum ParsedPrimary<'a> {
 }
 
 impl ParsedPrimary<'_> {
-    pub const fn nil(location: Coordinate) -> ParsedPrimary<'static> {
-        ParsedPrimary::Nil(Nil { location })
+    pub const fn nil(location: Coordinate) -> Self {
+        Self::Nil(Nil { location })
     }
 }
 
@@ -45,36 +45,36 @@ impl CloneIn for ParsedPrimary<'_> {
 
     fn clone_in(self, alloc: &Bump) -> ParsedPrimary<'_> {
         match self {
-            ParsedPrimary::BitString(b) => ParsedPrimary::BitString(b.clone_in(alloc)),
-            ParsedPrimary::Reference(r) => ParsedPrimary::Reference(r),
-            ParsedPrimary::Number(n) => ParsedPrimary::Number(n),
-            ParsedPrimary::String(s) => ParsedPrimary::String(s),
-            ParsedPrimary::Nil(n) => ParsedPrimary::Nil(n)
+            Self::BitString(b) => ParsedPrimary::BitString(b.clone_in(alloc)),
+            Self::Reference(r) => ParsedPrimary::Reference(r),
+            Self::Number(n) => ParsedPrimary::Number(n),
+            Self::String(s) => ParsedPrimary::String(s),
+            Self::Nil(n) => ParsedPrimary::Nil(n)
         }
     }
 }
 
 impl From<Ident> for ParsedPrimary<'_> {
-    fn from(id: Ident) -> ParsedPrimary<'static> {
-        ParsedPrimary::Reference(id)
+    fn from(id: Ident) -> Self {
+        Self::Reference(id)
     }
 }
 
 impl<'a> From<BString<'a>> for ParsedPrimary<'a> {
     fn from(bstring: BString<'a>) -> Self {
-        ParsedPrimary::BitString(bstring)
+        Self::BitString(bstring)
     }
 }
 
 impl<'a> From<BitString<'a>> for ParsedPrimary<'a> {
     fn from(bitstring: BitString<'a>) -> Self {
-        ParsedPrimary::BitString(bitstring.into())
+        Self::BitString(bitstring.into())
     }
 }
 
 impl From<Number> for ParsedPrimary<'_> {
-    fn from(number: Number) -> ParsedPrimary<'static> {
-        ParsedPrimary::Number(number)
+    fn from(number: Number) -> Self {
+        Self::Number(number)
     }
 }
 
@@ -84,7 +84,7 @@ macro_rules! impl_number_conversions {
         impl TryFrom<$t> for ParsedPrimary<'_> {
             type Error = <IhdlNumber as TryFrom<$t>>::Error;
             fn try_from(value: $t) -> Result<Self, Self::Error> {
-                Ok(ParsedPrimary::Number(value.try_into()?))
+                Ok(Self::Number(value.try_into()?))
             }
         }
         )*
@@ -96,14 +96,14 @@ impl_number_conversions!(
 );
 
 impl From<IhdlString> for ParsedPrimary<'_> {
-    fn from(string: IhdlString) -> ParsedPrimary<'static> {
-        ParsedPrimary::String(string)
+    fn from(string: IhdlString) -> Self {
+        Self::String(string)
     }
 }
 
 impl From<Nil> for ParsedPrimary<'_> {
-    fn from(n: Nil) -> ParsedPrimary<'static> {
-        ParsedPrimary::Nil(n)
+    fn from(n: Nil) -> Self {
+        Self::Nil(n)
     }
 }
 
@@ -112,31 +112,31 @@ impl AstNode for ParsedPrimary<'_> {
 
     fn location(self) -> Coordinate {
         match self {
-            ParsedPrimary::Reference(r) => r.location(),
-            ParsedPrimary::BitString(b) => b.location(),
-            ParsedPrimary::Number(n) => n.location(),
-            ParsedPrimary::String(s) => s.location(),
-            ParsedPrimary::Nil(n) => n.location()
+            Self::Reference(r) => r.location(),
+            Self::BitString(b) => b.location(),
+            Self::Number(n) => n.location(),
+            Self::String(s) => s.location(),
+            Self::Nil(n) => n.location()
         }
     }
 
     fn to_doc<'a>(self, alloc: &'a Arena<'a>, context: &Self::Context) -> Doc<'a> {
         match self {
-            ParsedPrimary::Reference(r) => r.to_doc(alloc, context),
-            ParsedPrimary::BitString(b) => b.to_doc(alloc, &()),
-            ParsedPrimary::Number(n) => n.to_doc(alloc, &()),
-            ParsedPrimary::String(s) => s.to_doc(alloc, context),
-            ParsedPrimary::Nil(n) => n.to_doc(alloc, &())
+            Self::Reference(r) => r.to_doc(alloc, context),
+            Self::BitString(b) => b.to_doc(alloc, &()),
+            Self::Number(n) => n.to_doc(alloc, &()),
+            Self::String(s) => s.to_doc(alloc, context),
+            Self::Nil(n) => n.to_doc(alloc, &())
         }
     }
 
     fn build_node(self, builder: &mut TreeBuilder, context: &Self::Context) {
         match self {
-            ParsedPrimary::Reference(r) => r.build_node(builder, context),
-            ParsedPrimary::BitString(b) => b.build_node(builder, &()),
-            ParsedPrimary::Number(n) => n.build_node(builder, &()),
-            ParsedPrimary::String(s) => s.build_node(builder, context),
-            ParsedPrimary::Nil(n) => n.build_node(builder, &())
+            Self::Reference(r) => r.build_node(builder, context),
+            Self::BitString(b) => b.build_node(builder, &()),
+            Self::Number(n) => n.build_node(builder, &()),
+            Self::String(s) => s.build_node(builder, context),
+            Self::Nil(n) => n.build_node(builder, &())
         }
     }
 }
