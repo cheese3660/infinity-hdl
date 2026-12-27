@@ -180,7 +180,7 @@ pub fn expression<'src, 'ctx: 'src, 'ast: 'src>()
             ),
             infix(
                 left(RANGE_PRECEDENCE),
-                just(TokenData::Concat).to(ParsedBinaryOperation::Range),
+                just(TokenData::Colon).to(ParsedBinaryOperation::Range),
                 create_binary
             ),
             infix(
@@ -500,16 +500,8 @@ pub mod tests {
             "a == == b",
             [("found '==' expected 'not'", 5..7)]
         );
-        assert_rejects!(
-            expression(),
-            "()",
-            [("found ')' expected 'not'", 1..2)]
-        );
-        assert_rejects!(
-            expression(),
-            "a[]",
-            [("found ']' expected 'not'", 2..3)]
-        );
+        assert_rejects!(expression(), "()", [("found ')' expected 'not'", 1..2)]);
+        assert_rejects!(expression(), "a[]", [("found ']' expected 'not'", 2..3)]);
         assert_rejects!(
             expression(),
             "a if b else",
@@ -528,25 +520,9 @@ pub mod tests {
 
     #[test]
     pub fn misplaced_tokens_are_rejected() {
-        assert_rejects!(
-            expression(),
-            "a b",
-            [("found 'ident<b>'", 2..3)]
-        );
-        assert_rejects!(
-            expression(),
-            "(a",
-            [("found end of input", 2..2)]
-        );
-        assert_rejects!(
-            expression(),
-            "a[b",
-            [("found end of input", 3..3)]
-        );
-        assert_rejects!(
-            expression(),
-            "a if b if c",
-            [("found 'if'", 7..9)]
-        );
+        assert_rejects!(expression(), "a b", [("found 'ident<b>'", 2..3)]);
+        assert_rejects!(expression(), "(a", [("found end of input", 2..2)]);
+        assert_rejects!(expression(), "a[b", [("found end of input", 3..3)]);
+        assert_rejects!(expression(), "a if b if c", [("found 'if'", 7..9)]);
     }
 }
