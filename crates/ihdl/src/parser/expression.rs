@@ -18,6 +18,7 @@
             SUBTRACT_PRECEDENCE,
             XOR_PRECEDENCE,
         },
+        cast::{CAST_PRECEDENCE, ParsedCast},
         expression::ParsedExpression,
         primary::ParsedPrimary,
         ternary::ParsedTernary,
@@ -29,7 +30,7 @@
         PInput,
         TokenStream,
         leaf::{bstring, ident, nil, number, string},
-    },
+        types::type_impl},
 };
 use chumsky::{
     pratt::{infix, left, postfix, prefix},
@@ -207,7 +208,19 @@ pub fn expression<'src, 'ctx: 'src, 'ast: 'src>()
                 left(MODULO_PRECEDENCE),
                 just(TokenData::Percent).to(ParsedBinaryOperation::Modulo),
                 create_binary
-            ) // TODO: Casts
+            ),
+            postfix(
+                CAST_PRECEDENCE,
+                just(TokenData::As).ignore_then(type_impl(expr.clone())),
+                |value, to, e: &mut PInput| {
+                    let location = e.span();
+                    ParsedExpression::Cast(e.state().alloc(ParsedCast {
+                        location,
+                        value,
+                        to
+                    }))
+                }
+            )
         ));
 
         pratt_expr
@@ -240,13 +253,15 @@ pub mod tests {
     use crate::{
         ast::{
             binary::binary,
+            cast::cast,
             leaf::number::Number,
-            primary::{nil_literal, reference},
+            primary::{nil_literal, number_literal, reference},
             ternary::ternary,
+            types::{array::array_type, base::base_type, scalar_type, vector::vector_type},
             unary::unary,
         },
-        parser::{assert_ast, assert_rejects, round_trip},
-    };
+        parser::{assert_ast, assert_rejects, round_trip}
+};
 
     #[test]
     pub fn primaries_parse_as_they_are() {
@@ -296,7 +311,8 @@ pub mod tests {
         ($source:expr, $grouped:expr) => {{
             let alloc = ::bumpalo::Bump::new();
             let mut rodeo = ::lasso::Rodeo::new();
-            let mut state = ::chumsky::extra::SimpleState($crate::parser::PState::new(&mut rodeo, &alloc));
+            let mut state =
+                ::chumsky::extra::SimpleState($crate::parser::PState::new(&mut rodeo, &alloc));
             let parsed = $crate::parser::parse(None, $source, &mut state, expression()).unwrap();
             let grouped = $crate::parser::parse(None, $grouped, &mut state, expression()).unwrap();
             assert!(
@@ -402,10 +418,7 @@ pub mod tests {
         assert_groups!("a == b or c", "a == (b or c)");
         assert_groups!("a || b == c", "a || (b == c)");
         assert_groups!("a:b || c", "a:(b || c)");
-        assert_groups!(
-            "a:b if c:d else e:f",
-            "(a:b) if (c:d) else (e:f)"
-        );
+        assert_groups!("a:b if c:d else e:f", "(a:b) if (c:d) else (e:f)");
     }
 
     #[test]
@@ -428,11 +441,7 @@ pub mod tests {
         assert_ast!(
             expression(),
             "* * *",
-            binary!(
-                Multiply,
-                nil_literal!(),
-                nil_literal!()
-            )
+            binary!(Multiply, nil_literal!(), nil_literal!())
         );
     }
 
@@ -516,5 +525,110 @@ pub mod tests {
         assert_rejects!(expression(), "(a", [("found end of input", 2..2)]);
         assert_rejects!(expression(), "a[b", [("found end of input", 3..3)]);
         assert_rejects!(expression(), "a if b if c", [("found 'if'", 7..9)]);
+    }
+
+    #[test]
+    pub fn casts_parse_correctly() {
+        assert_ast!(
+            expression(),
+            "a as bit",
+            cast!(reference!(a), scalar_type!(base_type!(Bit))),
+            a: (str) == "a"
+        );
+        assert_ast!(
+            expression(),
+            "a as b",
+            cast!(reference!(a), scalar_type!(base_type!(Named, b))),
+            a: (str) == "a",
+            b: (str) == "b"
+        );
+        assert_ast!(
+            expression(),
+            "a as bit[7:0]",
+            cast!(
+                reference!(a),
+                vector_type!(
+                    base_type!(Bit),
+                    binary!(Range, number_literal!(7), number_literal!(0))
+                )
+            ),
+            a: (str) == "a"
+        );
+        assert_ast!(
+            expression(),
+            "a as [bit;3]",
+            cast!(
+                reference!(a),
+                array_type!(scalar_type!(base_type!(Bit)), number_literal!(3))
+            ),
+            a: (str) == "a"
+        );
+    }
+
+    #[test]
+    pub fn brackets_after_cast_types_belong_to_the_type() {
+        assert_ast!(
+            expression(),
+            "a as bit[0]",
+            cast!(
+                reference!(a),
+                vector_type!(base_type!(Bit), number_literal!(0))
+            ),
+            a: (str) == "a"
+        );
+        assert_ast!(
+            expression(),
+            "(a as bit)[0]",
+            binary!(
+                Index,
+                cast!(reference!(a), scalar_type!(base_type!(Bit))),
+                number_literal!(0)
+            ),
+            a: (str) == "a"
+        );
+        assert_groups!("a as bit[7:0][0]", "(a as bit[7:0])[0]");
+        assert_groups!("a as [bit;3][0]", "(a as [bit;3])[0]");
+    }
+
+    #[test]
+    pub fn casts_group_correctly() {
+        assert_groups!("a as b as c", "(a as b) as c");
+        assert_groups!("a[b] as bit", "(a[b]) as bit");
+        assert_groups!("not a as bit", "not (a as bit)");
+        assert_groups!("a * b as bit", "a * (b as bit)");
+        assert_groups!("a as bit * b", "(a as bit) * b");
+        assert_groups!("a as bit:b as bit", "(a as bit):(b as bit)");
+        assert_groups!(
+            "a as bit if b as bit else c as bit",
+            "(a as bit) if (b as bit) else (c as bit)"
+        );
+    }
+
+    #[test]
+    pub fn casts_round_trip() {
+        round_trip!(@rodeo expression(), "a as bit");
+        round_trip!(@rodeo expression(), "a as bit[7:0]");
+        round_trip!(@rodeo expression(), "a as [bit[7:0];3]");
+        round_trip!(@rodeo expression(), "a as b as c");
+        round_trip!(@rodeo expression(), "(a as bit)[0]");
+        round_trip!(@rodeo expression(), "(a as bit[7:0])[0]");
+        round_trip!(@rodeo expression(), "(a as [bit;3])[0]");
+        round_trip!(@rodeo expression(), "a[b as number]");
+        round_trip!(@rodeo expression(), "(not a) as bit");
+        round_trip!(@rodeo expression(), "(a + b) as bit[7:0]");
+        round_trip!(@rodeo expression(), "(a if b else c) as bit");
+        round_trip!(@rodeo expression(), "-1 as number");
+        round_trip!(@rodeo expression(), "a as bit[(b as number) - 1:0]");
+        round_trip!(@rodeo expression(), "a as [bit;b as number]");
+    }
+
+    #[test]
+    pub fn malformed_casts_are_rejected() {
+        assert_rejects!(expression(), "a as", [("found end of input expected Type", 4..4)]);
+        assert_rejects!(expression(), "a as 1", [("found '1' expected Type", 5..6)]);
+        assert_rejects!(expression(), "as bit", [("found 'as' expected expression", 0..2)]);
+        assert_rejects!(expression(), "a as bit[0", [("found end of input", 10..10)]);
+        assert_rejects!(expression(), "a as [bit]", [("found ']'", 9..10)]);
+        assert_rejects!(expression(), "a as (bit)", [("found '(' expected Type", 5..6)]);
     }
 }
