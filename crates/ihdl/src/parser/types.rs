@@ -2,6 +2,8 @@
     ast::{
         expression::ParsedExpression,
         types::{
+            ParsedType,
+            array::ParsedArrayType,
             base::{BaseParsedTy, ParsedBaseTypeTy},
             vector::ParsedVectorType,
         },
@@ -44,15 +46,59 @@ pub fn vector_type<'src, 'ctx: 'src, 'ast: 'src>()
     vector_type_impl(expression())
 }
 
+pub fn array_type_impl<'src, 'ctx: 'src, 'ast: 'src>(
+    expr: impl Parser<'src, TokenStream<'src>, ParsedExpression<'ast>, Extra<'src, 'ctx, 'ast>> + Clone,
+    ty: impl Parser<'src, TokenStream<'src>, ParsedType<'ast>, Extra<'src, 'ctx, 'ast>> + Clone
+) -> impl Parser<'src, TokenStream<'src>, ParsedArrayType<'ast>, Extra<'src, 'ctx, 'ast>> + Clone {
+    ty.then_ignore(just(TokenData::Semicolon))
+        .then(expr)
+        .delimited_by(just(TokenData::LBracket), just(TokenData::RBracket))
+        .labelled("ArrayType")
+        .map_with(|(base, length), e: &mut PInput| ParsedArrayType {
+            location: e.span(),
+            base,
+            length
+        })
+}
+
+pub fn type_impl<'src, 'ctx: 'src, 'ast: 'src>(
+    expr: impl Parser<'src, TokenStream<'src>, ParsedExpression<'ast>, Extra<'src, 'ctx, 'ast>>
+    + Clone
+    + 'src
+) -> impl Parser<'src, TokenStream<'src>, ParsedType<'ast>, Extra<'src, 'ctx, 'ast>> + Clone {
+    recursive(|ty| {
+        choice((
+            vector_type_impl(expr.clone()).map(ParsedType::Vector),
+            base_type().map(ParsedType::Base),
+            array_type_impl(expr, ty)
+                .map_with(|ty, e: &mut PInput| ParsedType::Array(e.state().alloc(ty)))
+        ))
+    })
+    .labelled("Type")
+}
+
+pub fn array_type<'src, 'ctx: 'src, 'ast: 'src>()
+-> impl Parser<'src, TokenStream<'src>, ParsedArrayType<'ast>, Extra<'src, 'ctx, 'ast>> + Clone {
+    let expr = expression();
+    array_type_impl(expr.clone(), type_impl(expr.clone()))
+}
+
+pub fn ty<'src, 'ctx: 'src, 'ast: 'src>()
+-> impl Parser<'src, TokenStream<'src>, ParsedType<'ast>, Extra<'src, 'ctx, 'ast>> + Clone {
+    type_impl(expression())
+}
+
 #[cfg(test)]
 pub mod tests {
     use super::*;
     use crate::{
+        array_type,
         ast::types::ParsedType,
         base_type,
         binary,
         number_literal,
         parser::{assert_ast, assert_rejects, round_trip},
+        scalar_type,
         vector_type,
     };
 
@@ -112,5 +158,103 @@ pub mod tests {
             "bit[7:0][31:0]",
             [("found '[' expected end of input", 8..9)]
         );
+    }
+
+    #[test]
+    pub fn array_type_parses() {
+        assert_ast!(
+            array_type().map_with(|ty, e: &mut PInput| ParsedType::Array(e.state().alloc(ty))),
+            "[bit;3]",
+            array_type!(scalar_type!(base_type!(Bit)), number_literal!(3))
+        );
+        assert_ast!(
+            array_type().map_with(|ty, e: &mut PInput| ParsedType::Array(e.state().alloc(ty))),
+            "[bit[7:0];3]",
+            array_type!(
+                vector_type!(
+                    base_type!(Bit),
+                    binary!(Range, number_literal!(7), number_literal!(0))
+                ),
+                number_literal!(3)
+            )
+        );
+        assert_ast!(
+            array_type().map_with(|ty, e: &mut PInput| ParsedType::Array(e.state().alloc(ty))),
+            "[[bit;3]; 32]",
+            array_type!(
+                array_type!(scalar_type!(base_type!(Bit)), number_literal!(3)),
+                number_literal!(32)
+            )
+        );
+    }
+
+    #[test]
+    pub fn array_type_round_trips() {
+        round_trip!(@rodeo array_type(), "[bit;3]");
+        round_trip!(@rodeo array_type(), "[bit[7:0];3]");
+        round_trip!(@rodeo array_type(), "[[bit;3];32]");
+    }
+
+    #[test]
+    pub fn unterminated_array_types_are_rejected() {
+        assert_rejects!(array_type(), "[bit;3", [("found end of input", 6..6)]);
+        assert_rejects!(array_type(), "[bit", [("found end of input", 4..4)]);
+    }
+
+    #[test]
+    pub fn type_parses() {
+        assert_ast!(
+            ty(),
+            "e",
+            scalar_type!(base_type!(Named, e)),
+            e: (str) == "e"
+        );
+        assert_ast!(ty(), "bit", scalar_type!(base_type!(Bit)));
+        assert_ast!(ty(), "range", scalar_type!(base_type!(Range)));
+        assert_ast!(ty(), "number", scalar_type!(base_type!(Number)));
+        assert_ast!(
+            ty(),
+            "bit[7:0]",
+            vector_type!(
+                base_type!(Bit),
+                binary!(Range, number_literal!(7), number_literal!(0))
+            ),
+        );
+        assert_ast!(
+            ty(),
+            "[bit;3]",
+            array_type!(scalar_type!(base_type!(Bit)), number_literal!(3))
+        );
+        assert_ast!(
+            ty(),
+            "[bit[7:0];3]",
+            array_type!(
+                vector_type!(
+                    base_type!(Bit),
+                    binary!(Range, number_literal!(7), number_literal!(0))
+                ),
+                number_literal!(3)
+            )
+        );
+        assert_ast!(
+            ty(),
+            "[[bit;3]; 32]",
+            array_type!(
+                array_type!(scalar_type!(base_type!(Bit)), number_literal!(3)),
+                number_literal!(32)
+            )
+        );
+    }
+
+    #[test]
+    pub fn type_round_trips() {
+        round_trip!(@rodeo ty(), "e");
+        round_trip!(@rodeo ty(), "bit");
+        round_trip!(@rodeo ty(), "range");
+        round_trip!(@rodeo ty(), "number");
+        round_trip!(@rodeo ty(), "bit[7:0]");
+        round_trip!(@rodeo ty(), "[bit;3]");
+        round_trip!(@rodeo ty(), "[bit[7:0];3]");
+        round_trip!(@rodeo ty(), "[[bit;3];32]");
     }
 }
