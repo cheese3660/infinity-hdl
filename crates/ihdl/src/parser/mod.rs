@@ -219,8 +219,8 @@ macro_rules! assert_rejects {
 
         for (i,(err, (msg, start, end))) in errs.iter().cloned().zip(checks.iter().cloned()).enumerate() {
             let reason = err.reason().to_string();
-            if reason != msg {
-                errors.push(format!("Error {i} reason: \"{reason}\" does not match expected reason: \"{msg}\""))
+            if !reason.starts_with(msg) {
+                errors.push(format!("Error {i} reason: \"{reason}\" does not start with expected reason: \"{msg}\""))
             }
             if let (Some(start), Some(end)) = (start, end) {
                 let span = err.span();
@@ -259,6 +259,58 @@ macro_rules! assert_rejects {
     (@tuple $message:expr, $start:literal..$end:literal) => {
         ($message, Some($start), Some($end))
     }
+}
+
+#[cfg(test)]
+macro_rules! reference {
+    ($name:pat) => {
+        $crate::ast::expression::ParsedExpression::Primary(
+            $crate::ast::primary::ParsedPrimary::Reference($name)
+        )
+    };
+}
+
+#[cfg(test)]
+macro_rules! unary {
+    ($op:ident, $operand:pat) => {
+        $crate::ast::expression::ParsedExpression::Unary($crate::ast::unary::ParsedUnary {
+            operation: $crate::ast::unary::UnaryOperation::$op,
+            operand: $operand,
+            ..
+        })
+    };
+}
+
+#[cfg(test)]
+macro_rules! binary {
+    ($op:ident, $lhs:pat, $rhs:pat) => {
+        $crate::ast::expression::ParsedExpression::Binary($crate::ast::binary::ParsedBinary {
+            operation: $crate::ast::binary::ParsedBinaryOperation::$op,
+            lhs: $lhs,
+            rhs: $rhs,
+            ..
+        })
+    };
+}
+
+#[cfg(test)]
+macro_rules! ternary {
+    ($on_true:pat, $condition:pat) => {
+        ternary!(@impl $on_true, $condition, None)
+    };
+
+    ($on_true:pat, $condition:pat, $on_false:pat) => {
+        ternary!(@impl $on_true, $condition, Some($on_false))
+    };
+
+    (@impl $on_true:pat, $condition:pat, $on_false:pat) => {
+        $crate::ast::expression::ParsedExpression::Ternary($crate::ast::ternary::ParsedTernary {
+            on_true: $on_true,
+            condition: $condition,
+            on_false: $on_false,
+            ..
+        })
+    };
 }
 
 #[cfg(test)]
@@ -301,4 +353,12 @@ pub(crate) use assert_ast;
 #[cfg(test)]
 pub(crate) use assert_rejects;
 #[cfg(test)]
+pub(crate) use binary;
+#[cfg(test)]
+pub(crate) use reference;
+#[cfg(test)]
 pub(crate) use round_trip;
+#[cfg(test)]
+pub(crate) use ternary;
+#[cfg(test)]
+pub(crate) use unary;

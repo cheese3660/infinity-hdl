@@ -247,8 +247,12 @@ pub mod tests {
             SimpleState,
             assert_ast,
             assert_rejects,
+            binary,
             parse,
-            round_trip
+            reference,
+            round_trip,
+            ternary,
+            unary
 }
 };
 
@@ -281,6 +285,268 @@ pub mod tests {
             primary(),
             "module",
             [("found 'module' expected Primary", 0..6)]
+        );
+    }
+
+    macro_rules! assert_binary {
+        ($source:expr, $op:ident) => {
+            assert_ast!(
+                expression(),
+                $source,
+                binary!($op, reference!(a), reference!(b)),
+                a: (str) == "a",
+                b: (str) == "b"
+            )
+        };
+    }
+
+    macro_rules! assert_groups {
+        ($source:expr, $grouped:expr) => {{
+            let alloc = Bump::new();
+            let mut rodeo = Rodeo::new();
+            let mut state = SimpleState(PState::new(&mut rodeo, &alloc));
+            let parsed = parse(None, $source, &mut state, expression()).unwrap();
+            let grouped = parse(None, $grouped, &mut state, expression()).unwrap();
+            assert!(
+                parsed == grouped,
+                "{} did not group as {}, got {parsed:#?}",
+                $source,
+                $grouped
+            );
+        }};
+    }
+
+    #[test]
+    pub fn binary_operators_parse_correctly() {
+        assert_binary!("a[b]", Index);
+        assert_binary!("a * b", Multiply);
+        assert_binary!("a / b", Divide);
+        assert_binary!("a % b", Modulo);
+        assert_binary!("a + b", Add);
+        assert_binary!("a - b", Subtract);
+        assert_binary!("a .. b", Concatenate);
+        assert_binary!("a and b", And);
+        assert_binary!("a xor b", Xor);
+        assert_binary!("a or b", Or);
+        assert_binary!("a == b", Equate);
+        assert_binary!("a != b", NotEquate);
+        assert_binary!("a || b", Alias);
+        assert_binary!("a : b", Range);
+    }
+
+    #[test]
+    pub fn unary_operators_parse_correctly() {
+        assert_ast!(
+            expression(),
+            "not a",
+            unary!(Not, reference!(a)),
+            a: (str) == "a"
+        );
+        assert_ast!(
+            expression(),
+            "buffer a",
+            unary!(Buffer, reference!(a)),
+            a: (str) == "a"
+        );
+    }
+
+    #[test]
+    pub fn ternaries_parse_correctly() {
+        assert_ast!(
+            expression(),
+            "a if b else c",
+            ternary!(reference!(a), reference!(b), reference!(c)),
+            a: (str) == "a",
+            b: (str) == "b",
+            c: (str) == "c"
+        );
+        assert_ast!(
+            expression(),
+            "a if b",
+            ternary!(reference!(a), reference!(b)),
+            a: (str) == "a",
+            b: (str) == "b"
+        );
+    }
+
+    #[test]
+    pub fn binary_operators_are_left_associative() {
+        assert_ast!(
+            expression(),
+            "a - b - c",
+            binary!(
+                Subtract,
+                binary!(Subtract, reference!(a), reference!(b)),
+                reference!(c)
+            ),
+            a: (str) == "a",
+            b: (str) == "b",
+            c: (str) == "c"
+        );
+
+        assert_groups!("a[b][c]", "(a[b])[c]");
+        assert_groups!("a / b * c % d", "((a / b) * c) % d");
+        assert_groups!("a - b + c", "(a - b) + c");
+        assert_groups!("a .. b .. c", "(a .. b) .. c");
+        assert_groups!("a and b and c", "(a and b) and c");
+        assert_groups!("a xor b xor c", "(a xor b) xor c");
+        assert_groups!("a or b or c", "(a or b) or c");
+        assert_groups!("a == b != c", "(a == b) != c");
+        assert_groups!("a || b || c", "(a || b) || c");
+        assert_groups!("a : b : c", "(a : b) : c");
+    }
+
+    #[test]
+    pub fn tighter_operators_bind_first() {
+        assert_groups!("not a[b]", "not (a[b])");
+        assert_groups!("not a * b", "(not a) * b");
+        assert_groups!("a * not b", "a * (not b)");
+        assert_groups!("not buffer not a", "not (buffer (not a))");
+        assert_groups!("a + b * c", "a + (b * c)");
+        assert_groups!("a .. b + c", "a .. (b + c)");
+        assert_groups!("a and b .. c", "a and (b .. c)");
+        assert_groups!("a xor b and c", "a xor (b and c)");
+        assert_groups!("a or b xor c", "a or (b xor c)");
+        assert_groups!("a == b or c", "a == (b or c)");
+        assert_groups!("a || b == c", "a || (b == c)");
+        assert_groups!("a : b || c", "a : (b || c)");
+        assert_groups!(
+            "a : b if c : d else e : f",
+            "(a : b) if (c : d) else (e : f)"
+        );
+    }
+
+    #[test]
+    pub fn ternaries_chain_through_else() {
+        assert_groups!("a if b else c if d else e", "a if b else (c if d else e)");
+        assert_groups!("a if b else c if d", "a if b else (c if d)");
+    }
+
+    #[test]
+    pub fn signs_after_operands_are_operators() {
+        assert_groups!("a-1", "a - 1");
+        assert_groups!("a -1", "a - 1");
+        assert_groups!("a+1", "a + 1");
+        assert_groups!("a - -1", "a - (-1)");
+        assert_groups!("a[n-1:0]", "a[(n - 1) : 0]");
+    }
+
+    #[test]
+    pub fn stars_after_operators_are_nil() {
+        assert_ast!(
+            expression(),
+            "* * *",
+            binary!(
+                Multiply,
+                ParsedExpression::Primary(ParsedPrimary::Nil(_)),
+                ParsedExpression::Primary(ParsedPrimary::Nil(_))
+            )
+        );
+    }
+
+    #[test]
+    pub fn expressions_round_trip() {
+        round_trip!(@rodeo expression(), "a[b]");
+        round_trip!(@rodeo expression(), "a * b / c % d + e - f .. g");
+        round_trip!(@rodeo expression(), "a and b xor c or d == e != f || g : h");
+        round_trip!(@rodeo expression(), "not buffer a");
+        round_trip!(@rodeo expression(), "a if b");
+        round_trip!(@rodeo expression(), "a if b else c if d else e");
+    }
+
+    #[test]
+    pub fn needed_parentheses_round_trip() {
+        round_trip!(@rodeo expression(), "a - (b - c)");
+        round_trip!(@rodeo expression(), "(a + b) * c");
+        round_trip!(@rodeo expression(), "(a == b) and (c == d)");
+        round_trip!(@rodeo expression(), "a : (b : c)");
+        round_trip!(@rodeo expression(), "(not a)[b]");
+        round_trip!(@rodeo expression(), "not (a and b)");
+        round_trip!(@rodeo expression(), "(a .. b)[7:0]");
+        round_trip!(@rodeo expression(), "(a if b else c)[d]");
+        round_trip!(@rodeo expression(), "(a if b) if c else d");
+        round_trip!(@rodeo expression(), "a if (b if c else d) else e");
+        round_trip!(@rodeo expression(), "a if b else (c if d)");
+    }
+
+    #[test]
+    pub fn expression_edge_cases_round_trip() {
+        round_trip!(@rodeo expression(), "a - -1");
+        round_trip!(@rodeo expression(), "-1 - 1");
+        round_trip!(@rodeo expression(), "* * *");
+        round_trip!(@rodeo expression(), "a[b if c else d]");
+        round_trip!(@rodeo expression(), "((((a))))");
+        round_trip!(
+            @rodeo expression(),
+            "some_very_long_name + (another_very_long_name - yet_another_very_long_name) if not \
+             a_very_long_condition else the_last_very_long_name[another_very_long_name : 0]"
+        );
+    }
+
+    #[test]
+    pub fn incomplete_expressions_are_rejected() {
+        assert_rejects!(
+            expression(),
+            "",
+            [("found end of input expected expression", 0..0)]
+        );
+        assert_rejects!(
+            expression(),
+            "a +",
+            [("found end of input expected 'not'", 3..3)]
+        );
+        assert_rejects!(
+            expression(),
+            "a == == b",
+            [("found '==' expected 'not'", 5..7)]
+        );
+        assert_rejects!(
+            expression(),
+            "()",
+            [("found ')' expected 'not'", 1..2)]
+        );
+        assert_rejects!(
+            expression(),
+            "a[]",
+            [("found ']' expected 'not'", 2..3)]
+        );
+        assert_rejects!(
+            expression(),
+            "a if b else",
+            [("found end of input expected 'not'", 11..11)]
+        );
+    }
+
+    #[test]
+    pub fn signs_do_not_apply_to_references() {
+        assert_rejects!(
+            expression(),
+            "-a",
+            [("found 'ident<a>' expected DECIMAL_NUMBER", 1..2)]
+        );
+    }
+
+    #[test]
+    pub fn misplaced_tokens_are_rejected() {
+        assert_rejects!(
+            expression(),
+            "a b",
+            [("found 'ident<b>'", 2..3)]
+        );
+        assert_rejects!(
+            expression(),
+            "(a",
+            [("found end of input", 2..2)]
+        );
+        assert_rejects!(
+            expression(),
+            "a[b",
+            [("found end of input", 3..3)]
+        );
+        assert_rejects!(
+            expression(),
+            "a if b if c",
+            [("found 'if'", 7..9)]
         );
     }
 }
