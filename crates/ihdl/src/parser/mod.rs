@@ -164,9 +164,16 @@ macro_rules! assert_rejects {
         let mut rodeo = Rodeo::new();
         let mut state = SimpleState(PState::new(&mut rodeo, &alloc));
         let parsed = parse(None, $source, &mut state, $parser);
-        assert!(parsed.is_err());
+        let errs = match parsed {
+            Err(errs) => errs,
+            Ok(res) => {
+                eprintln!("Parsing did not give error:\n");
+                eprintln!("Original source:\n{}\n", $source);
+                eprintln!("Parsed value {res:?}");
+                panic!("Did not get error when expected");
+            }
+        };
         let mut errors: Vec<String> = Vec::new();
-        let errs = parsed.err().unwrap();
         let checks: Vec<(_, Option<u32>,Option<u32>)> = vec![$(
             assert_rejects!(@tuple $message $(, $start..$end)?),
         )+];
@@ -197,7 +204,7 @@ macro_rules! assert_rejects {
             for (i, err) in errs.iter().enumerate() {
                 eprintln!("{i}: {err}");
             }
-
+            eprintln!("\nOriginal source:\n{}\n", $source);
             eprintln!("\nReasons for failure:");
             for error in errors.into_iter() {
                 eprintln!("{error}");
