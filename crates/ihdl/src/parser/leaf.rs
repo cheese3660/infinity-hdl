@@ -116,7 +116,7 @@ pub fn path<'src, 'ctx: 'src, 'ast: 'src>()
 /// Parses a `STRING` in the grammar
 ///
 /// ```no_compile
-/// (* STRING        := "([^"\\]|\\.)*")
+/// (* STRING        := "([^"\\\n]|\\.)*" *)
 /// ```
 pub fn string<'src, 'ctx: 'src, 'ast: 'src>()
 -> impl Parser<'src, TokenStream<'src>, IhdlString, Extra<'src, 'ctx, 'ast>> + Clone {
@@ -141,7 +141,7 @@ pub fn string<'src, 'ctx: 'src, 'ast: 'src>()
 /// Parses a `NIL` in the grammar
 ///
 /// ```no_compile
-/// (*  NIL := '*')
+/// (* NIL := '*' *)
 /// ```
 pub fn nil<'src, 'ctx: 'src, 'ast: 'src>()
 -> impl Parser<'src, TokenStream<'src>, Nil, Extra<'src, 'ctx, 'ast>> + Clone {
@@ -151,10 +151,11 @@ pub fn nil<'src, 'ctx: 'src, 'ast: 'src>()
         .labelled("NIL")
 }
 
-/// Parses a `NUMBER` in the grammar
+/// Parses a `Number` in the grammar
 ///
 /// ```no_compile
-/// (* NUMBER := [+-]?[0-9]+ *)
+/// Number := ('+' | '-')? DECIMAL_NUMBER ;
+/// (* DECIMAL_NUMBER := [0-9]+ *)
 /// ```
 pub fn number<'src, 'ctx: 'src, 'ast: 'src>()
 -> impl Parser<'src, TokenStream<'src>, Number, Extra<'src, 'ctx, 'ast>> + Clone {
@@ -173,17 +174,21 @@ pub fn number<'src, 'ctx: 'src, 'ast: 'src>()
     just(TokenData::Plus)
         .to(false)
         .or(just(TokenData::Minus).to(true))
+        .labelled("Sign")
         .or_not()
         .map(|x| x.unwrap_or(false))
-        .then(select! {
-            TokenData::Number(n) => n,
-        })
+        .then(
+            select! {
+                TokenData::Number(n) => n,
+            }
+            .labelled("DECIMAL_NUMBER")
+        )
         .map(|(sign, digits)| apply_sign(digits, sign))
         .try_map_with(|v, e: &mut PInput| {
             let v = v.map_err(|err| Rich::custom(e.span(), err))?;
             Ok(Number::new(e.span(), v))
         })
-        .labelled("NUMBER")
+        .labelled("Number")
 }
 
 #[cfg(test)]
@@ -258,6 +263,15 @@ pub mod tests {
     }
 
     #[test]
+    pub fn invalid_based_strings_are_rejected() {
+        assert_rejects!(
+            bstring(),
+            "b'12'",
+            [("found 'invalid based string' expected BitString", 0..5)]
+        );
+    }
+
+    #[test]
     pub fn connection_type_parses_correctly() {
         assert_ast!(
             connty(),
@@ -316,6 +330,17 @@ pub mod tests {
     }
 
     #[test]
+    pub fn bad_paths_rejected() {
+        assert_rejects!(path(), "a.", [("found end of input expected IDENT")]);
+        assert_rejects!(path(), ".a", [("found '.' expected Path")]);
+        assert_rejects!(
+            path(),
+            "a..b",
+            [("found '..' expected '.', or end of input", 1..3)]
+        );
+    }
+
+    #[test]
     pub fn basic_string_parses_correctly() {
         assert_ast!(
             string(),
@@ -338,6 +363,35 @@ pub mod tests {
     #[test]
     pub fn string_round_trips() {
         round_trip!(@rodeo string(), "\"hello\\nworld\"");
+    }
+
+    #[test]
+    pub fn bad_escape_fails_to_parse() {
+        assert_rejects!(
+            string(),
+            "\"\\i\"",
+            [("unknown escape sequence starting with `i`", 0..4)]
+        );
+    }
+
+    #[test]
+    pub fn unterminated_string_fails_to_parse_with_useful_reason() {
+        // When I wrote the lexer, it'd fail with 'unexpected character', it should give a more
+        // useful reason
+
+        // Test with EOF
+        assert_rejects!(
+            string(),
+            "\"hi",
+            [("found 'unterminated string literal' expected STRING")]
+        );
+
+        // And raw newline
+        assert_rejects!(
+            string(),
+            "\"a\nb\"",
+            [("found 'unterminated string literal' expected STRING", 0..2)]
+        );
     }
 
     #[test]
@@ -386,5 +440,30 @@ pub mod tests {
         round_trip!(@none number(), "12431253235325");
         round_trip!(@none number(), "-170141183460469231731687303715884105728");
         round_trip!(@none number(), "170141183460469231731687303715884105727");
+        round_trip!(@none number(), "+170141183460469231731687303715884105727");
+    }
+
+    #[test]
+    pub fn bad_numbers_reject() {
+        assert_rejects!(
+            number(),
+            "170141183460469231731687303715884105728",
+            [("number too large to fit in target type")]
+        );
+        assert_rejects!(
+            number(),
+            "-170141183460469231731687303715884105729",
+            [("number too large to fit in target type")]
+        );
+        assert_rejects!(
+            number(),
+            "-",
+            [("found end of input expected DECIMAL_NUMBER")]
+        );
+        assert_rejects!(
+            number(),
+            "9999999999999999999999999999999999999999",
+            [("found 'invalid integer' expected Number")]
+        );
     }
 }

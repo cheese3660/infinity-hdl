@@ -58,12 +58,12 @@ impl AstNode for IhdlString {
     }
 
     fn to_doc<'a>(self, alloc: &'a Arena<'a>, context: &Self::Context) -> Doc<'a> {
-        let str = context[self.value].escape_debug();
+        let str = context[self.value].escape_default();
         alloc.text(format!("\"{str}\""))
     }
 
     fn build_node(self, builder: &mut TreeBuilder, context: &Self::Context) {
-        let str = context[self.value].escape_debug();
+        let str = context[self.value].escape_default();
         builder.leaf(format_args!("\"{str}\""));
     }
 }

@@ -32,7 +32,8 @@ pub enum LexError {
     UnterminatedComment,
     InvalidInteger,
     InvalidBasedString,
-    EmptyBasedString
+    EmptyBasedString,
+    UnterminatedStringLiteral
 }
 
 impl fmt::Display for LexError {
@@ -42,7 +43,8 @@ impl fmt::Display for LexError {
             Self::UnterminatedComment => write!(f, "unterminated comment"),
             Self::InvalidInteger => write!(f, "invalid integer"),
             Self::InvalidBasedString => write!(f, "invalid based string"),
-            Self::EmptyBasedString => write!(f, "empty based string")
+            Self::EmptyBasedString => write!(f, "empty based string"),
+            Self::UnterminatedStringLiteral => write!(f, "unterminated string literal")
         }
     }
 }
@@ -56,6 +58,7 @@ impl fmt::Display for LexError {
 pub enum TokenData<'src> {
     #[regex(r"[boxBOX]''", |_| LexError::EmptyBasedString)]
     #[regex(r"[boxBOX]'[^']+'", priority = 1, callback = |_| LexError::InvalidBasedString)]
+    #[regex(r#""([^"\\\n]|\\.)*"#, priority = 1, callback = |_| LexError::UnterminatedStringLiteral)]
     Error(LexError),
     #[token("module")]
     Module,

@@ -159,11 +159,11 @@ Direction := 'in' | 'out' | 'inout' ;
 Path := Ident ('.' Ident)* ;
 Ident := IDENT ;
 
-Number := DECIMAL_NUMBER ;
+Number := ('+' | '-')? DECIMAL_NUMBER ;
 BitString := BINARY_STRING | OCTAL_STRING | HEX_STRING ;
 
 (* IDENT         := [a-zA-Z_][a-zA-Z0-9_]* *)
-(* DECIMAL_NUMBER:= [+-]?[0-9]+ *)
+(* DECIMAL_NUMBER:= [0-9]+ *)
 (* BINARY_STRING := b'[01xX_]+' *)
 (* OCTAL_STRING  := o'[0-7xX_]+' *)
 (* HEX_STRING    := x'[0-9a-fA-FxX_]+' *)

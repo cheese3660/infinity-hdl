@@ -106,26 +106,52 @@ pub fn parse<'src, 'ctx: 'src, 'ast: 'src, T>(
 
 #[cfg(test)]
 macro_rules! round_trip {
-    (@rodeo $parser:expr, $source:expr) => {{
-        let alloc = Bump::new();
-        let mut rodeo = Rodeo::new();
-        let mut state = SimpleState(PState::new(&mut rodeo, &alloc));
-        let parsed = parse(None, $source, &mut state, $parser).unwrap();
-        assert_eq!(
-            parsed,
-            parse(None, &parsed.render(state.rodeo), &mut state, $parser).unwrap()
-        )
-    }};
+    (@rodeo $parser:expr, $source:expr) => {
+        round_trip!(@impl $parser, $source, state => state.rodeo)
+    };
 
-    (@none $parser:expr, $source:expr) => {{
+    (@none $parser:expr, $source:expr) => {
+        round_trip!(@impl $parser, $source, state => &())
+    };
+
+    (@impl $parser:expr, $source:expr, $state:ident => $context:expr) => {{
         let alloc = Bump::new();
         let mut rodeo = Rodeo::new();
-        let mut state = SimpleState(PState::new(&mut rodeo, &alloc));
-        let parsed = parse(None, $source, &mut state, $parser).unwrap();
-        assert_eq!(
-            parsed,
-            parse(None, &parsed.render(&()), &mut state, $parser).unwrap()
-        )
+        let mut $state = SimpleState(PState::new(&mut rodeo, &alloc));
+        let parsed = parse(None, $source, &mut $state, $parser);
+        let parsed = match parsed {
+            Ok(parsed) => parsed,
+            Err(e) => {
+                eprintln!("Parsing failed, reasons:");
+                for e in e {
+                    eprintln!("{}", e);
+                }
+                eprintln!("\nOriginal source:\n{}\n", $source);
+                panic!("Parsing failed");
+            }
+        };
+        let rendered = &parsed.render($context);
+        let rted = parse(None, rendered, &mut $state, $parser);
+        let rted = match rted {
+            Ok(rted) => rted,
+            Err(e) => {
+                eprintln!("Round trip parsing failed, reasons:");
+                for e in e {
+                    eprintln!("{}", e);
+                }
+                eprintln!("\nOriginal source:\n{}\n", $source);
+                eprintln!("Round tripped source:\n{rendered}\n");
+                panic!("Round trip parsing failed");
+            }
+        };
+        if parsed != rted {
+            eprintln!("Round trip does not match original");
+            eprintln!("Original source:\n{}\n", $source);
+            eprintln!("Round tripped source:\n{}\n", rendered);
+            eprintln!("Original parse: {parsed:?}");
+            eprintln!("Round tripped parse: {rted:?}");
+            panic!("Round trip failed");
+        }
     }};
 }
 
@@ -136,7 +162,19 @@ macro_rules! assert_ast {
             let alloc = Bump::new();
             let mut rodeo = Rodeo::new();
             let mut state = SimpleState(PState::new(&mut rodeo, &alloc));
-            let parsed = parse(None, $source, &mut state, $parser).unwrap();
+            let parsed = parse(None, $source, &mut state, $parser);
+            let parsed = match parsed {
+                Ok(parsed) => parsed,
+                Err(e) => {
+                    eprintln!("Parsing failed, reasons:");
+                    for e in e {
+                        eprintln!("{}", e);
+                    }
+                    eprintln!("Original source:\n{}\n", $source);
+                    panic!("Parsing failed");
+                }
+            };
+
             match parsed {
                 $pattern => { $(
                     assert_ast!(@assert $($conv,)? $name, $text, state.rodeo);
