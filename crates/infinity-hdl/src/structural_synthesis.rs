@@ -2652,7 +2652,7 @@ fn synthesize_process_statement(
                     )
                 }
             }
-            for (i, writes) in writes.iter().enumerate() {
+            for (i, writes) in writes.iter().enumerate().filter(|(_, x)| !x.is_empty()) {
                 match &activation {
                     Some(s) => {
                         // We drive an and gate here
@@ -2697,6 +2697,7 @@ fn synthesize_process_statement(
                     }
                 }
             }
+
             for (i, activations) in activation_signals.iter().enumerate() {
                 let Some(current) = activations else {
                     continue;
@@ -2731,6 +2732,82 @@ fn synthesize_process_statement(
                     )
                 }
             }
+
+            if !default_writes.is_empty() {
+                match &activation {
+                    Some(s) => {
+                        // We drive an and gate here
+
+                        let generated_template = context
+                            .project
+                            .generators()
+                            .and
+                            .generate((1, 2), context.project);
+                        let template = context.import(generated_template.path(), &m.coordinate);
+                        let mut sub_conns = vec![
+                            context.a_conn(
+                                control_sigs[control_sigs.len() - 1]
+                                    .clone()
+                                    .at(&m.coordinate)
+                            ),
+                            context.b_conn(s.clone().at(&m.coordinate)),
+                            // context.out_conn(current.clone().at(&m.coordinate))
+                        ];
+                        for w in default_writes {
+                            sub_conns.push(context.multiout_conn(w.clone().at(&m.coordinate)))
+                        }
+                        if let Some(a) = &default_activation {
+                            sub_conns.push(context.multiout_conn(a.clone().at(&m.coordinate)));
+                        }
+                        context.add_entity(
+                            &m.coordinate,
+                            format!("{}_ACTIVE", env.prefix),
+                            template,
+                            sub_conns
+                        );
+                    }
+                    None => {
+                        for w in default_writes {
+                            conns.push(context.blotter_conn("Default", w.clone().at(&m.coordinate)))
+                        }
+                        if let Some(a) = &default_activation {
+                            conns
+                                .push(context.blotter_conn("Default", a.clone().at(&m.coordinate)));
+                        }
+                    }
+                }
+            } else if let Some(current) = default_activation {
+                match &activation {
+                    Some(s) => {
+                        // So now we need to drive this with a custom activation signal
+                        let generated_template = context
+                            .project
+                            .generators()
+                            .and
+                            .generate((1, 2), context.project);
+                        let template = context.import(generated_template.path(), &m.coordinate);
+                        let sub_conns = [
+                            context.a_conn(
+                                control_sigs[control_sigs.len() - 1]
+                                    .clone()
+                                    .at(&m.coordinate)
+                            ),
+                            context.b_conn(s.clone().at(&m.coordinate)),
+                            context.out_conn(current.clone().at(&m.coordinate))
+                        ];
+                        context.add_entity(
+                            &m.coordinate,
+                            format!("{}_ACTIVE", env.prefix),
+                            template,
+                            sub_conns
+                        );
+                    }
+                    None => conns.push(
+                        context.blotter_conn(format!("Default"), current.clone().at(&m.coordinate))
+                    )
+                }
+            }
+
             context.add_entity(
                 &m.coordinate,
                 format!("{}_MATCH", env.prefix),

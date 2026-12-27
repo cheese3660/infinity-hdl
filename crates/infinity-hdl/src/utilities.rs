@@ -174,7 +174,7 @@ pub fn total_match(attrs: &[Attribute]) -> bool {
 
 pub fn references(expr: &Expression, name: &Rc<str>) -> bool {
     match expr {
-        Expression::Primary(Primary::Identifier(name)) => name == name,
+        Expression::Primary(Primary::Identifier(n)) => &n.value == name,
         Expression::Primary(_) => false,
         Expression::Unary(u) => references(&u.expr, name),
         Expression::Binary(b) => references(&b.left, name) || references(&b.right, name),
