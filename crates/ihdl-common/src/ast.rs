@@ -62,12 +62,12 @@ impl Locatable for ModuleStatement {
             Self::ImportStatement(i) => i.location(),
             Self::PortStatement(p) => p.location(),
             Self::SignalDeclaration(s) => s.location(),
-            ModuleStatement::SignalInitialization(i) => i.location(),
-            ModuleStatement::RoutingStatement(r) => r.location(),
-            ModuleStatement::ConstantStatement(c) => c.location(),
-            ModuleStatement::EntityStatement(e) => e.location(),
-            ModuleStatement::Process(p) => p.location(),
-            ModuleStatement::Noop => Coordinate::default()
+            Self::SignalInitialization(i) => i.location(),
+            Self::RoutingStatement(r) => r.location(),
+            Self::ConstantStatement(c) => c.location(),
+            Self::EntityStatement(e) => e.location(),
+            Self::Process(p) => p.location(),
+            Self::Noop => Coordinate::default()
         }
     }
 }
@@ -100,7 +100,7 @@ impl ImportStatementData {
 
 impl From<ImportStatementData> for ModuleStatement {
     fn from(value: ImportStatementData) -> Self {
-        ModuleStatement::ImportStatement(value.synth())
+        Self::ImportStatement(value.synth())
     }
 }
 
@@ -114,7 +114,7 @@ impl From<ImportStatementData> for ImportStatement {
 
 impl From<ImportStatement> for ModuleStatement {
     fn from(value: ImportStatement) -> Self {
-        ModuleStatement::ImportStatement(value)
+        Self::ImportStatement(value)
     }
 }
 
@@ -141,7 +141,7 @@ impl PortStatementData {
 
 impl From<PortStatementData> for ModuleStatement {
     fn from(value: PortStatementData) -> Self {
-        ModuleStatement::PortStatement(value.synth())
+        Self::PortStatement(value.synth())
     }
 }
 
@@ -155,7 +155,7 @@ impl From<PortStatementData> for PortStatement {
 
 impl From<PortStatement> for ModuleStatement {
     fn from(value: PortStatement) -> Self {
-        ModuleStatement::PortStatement(value)
+        Self::PortStatement(value)
     }
 }
 
@@ -176,7 +176,7 @@ impl SignalDeclarationData {
 
 impl From<SignalDeclarationData> for ModuleStatement {
     fn from(value: SignalDeclarationData) -> Self {
-        ModuleStatement::SignalDeclaration(value.synth())
+        Self::SignalDeclaration(value.synth())
     }
 }
 
@@ -190,7 +190,7 @@ impl From<SignalDeclarationData> for SignalDeclaration {
 
 impl From<SignalDeclaration> for ModuleStatement {
     fn from(value: SignalDeclaration) -> Self {
-        ModuleStatement::SignalDeclaration(value)
+        Self::SignalDeclaration(value)
     }
 }
 
@@ -211,7 +211,7 @@ impl SignalInitializationData {
 
 impl From<SignalInitializationData> for ModuleStatement {
     fn from(value: SignalInitializationData) -> Self {
-        ModuleStatement::SignalInitialization(value.synth())
+        Self::SignalInitialization(value.synth())
     }
 }
 
@@ -225,7 +225,7 @@ impl From<SignalInitializationData> for SignalInitialization {
 
 impl From<SignalInitialization> for ModuleStatement {
     fn from(value: SignalInitialization) -> Self {
-        ModuleStatement::SignalInitialization(value)
+        Self::SignalInitialization(value)
     }
 }
 
@@ -237,7 +237,7 @@ pub struct RoutingData {
 
 impl RoutingData {
     pub fn new(left: impl Into<Expression>, right: impl Into<Expression>) -> Self {
-        RoutingData {
+        Self {
             left: left.into(),
             right: right.into()
         }
@@ -246,7 +246,7 @@ impl RoutingData {
 
 impl From<RoutingData> for ModuleStatement {
     fn from(value: RoutingData) -> Self {
-        ModuleStatement::RoutingStatement(value.synth())
+        Self::RoutingStatement(value.synth())
     }
 }
 
@@ -260,7 +260,7 @@ impl From<RoutingData> for RoutingStatement {
 
 impl From<RoutingStatement> for ModuleStatement {
     fn from(value: RoutingStatement) -> Self {
-        ModuleStatement::RoutingStatement(value)
+        Self::RoutingStatement(value)
     }
 }
 
@@ -272,7 +272,7 @@ pub struct ConstantData {
 
 impl ConstantData {
     pub fn new(name: impl Into<Ident>, value: impl Into<Expression>) -> Self {
-        ConstantData {
+        Self {
             name: name.into(),
             value: value.into()
         }
@@ -281,7 +281,7 @@ impl ConstantData {
 
 impl From<ConstantData> for ModuleStatement {
     fn from(value: ConstantData) -> Self {
-        ModuleStatement::ConstantStatement(value.synth())
+        Self::ConstantStatement(value.synth())
     }
 }
 
@@ -295,7 +295,7 @@ impl From<ConstantData> for ConstantStatement {
 
 impl From<ConstantStatement> for ModuleStatement {
     fn from(value: ConstantStatement) -> Self {
-        ModuleStatement::ConstantStatement(value)
+        Self::ConstantStatement(value)
     }
 }
 
@@ -311,29 +311,29 @@ pub enum Expression {
 impl Expression {
     pub fn precedence(&self) -> u16 {
         match self {
-            Expression::Primary(_) => 100,
-            Expression::Binary(b) => b.value.op.precedence(),
-            Expression::Unary(u) => u.value.op.precedence(),
-            Expression::Ternary(_) => TernaryData::PRECENDENCE,
-            Expression::Cast(_) => CastData::PRECEDENCE
+            Self::Primary(_) => 100,
+            Self::Binary(b) => b.value.op.precedence(),
+            Self::Unary(u) => u.value.op.precedence(),
+            Self::Ternary(_) => TernaryData::PRECENDENCE,
+            Self::Cast(_) => CastData::PRECEDENCE
         }
     }
 
-    pub fn not(a: impl Into<Expression>) -> UnaryOpData {
+    pub fn not(a: impl Into<Self>) -> UnaryOpData {
         UnaryOpData {
             op: UnaryOperation::Not,
             expr: a.into()
         }
     }
 
-    pub fn buffer(a: impl Into<Expression>) -> UnaryOpData {
+    pub fn buffer(a: impl Into<Self>) -> UnaryOpData {
         UnaryOpData {
             op: UnaryOperation::Buffer,
             expr: a.into()
         }
     }
 
-    pub fn index(lhs: impl Into<Expression>, rhs: impl Into<Expression>) -> BinaryOpData {
+    pub fn index(lhs: impl Into<Self>, rhs: impl Into<Self>) -> BinaryOpData {
         BinaryOpData {
             op: BinaryOperation::Index,
             left: lhs.into(),
@@ -341,7 +341,7 @@ impl Expression {
         }
     }
 
-    pub fn concat(lhs: impl Into<Expression>, rhs: impl Into<Expression>) -> BinaryOpData {
+    pub fn concat(lhs: impl Into<Self>, rhs: impl Into<Self>) -> BinaryOpData {
         BinaryOpData {
             op: BinaryOperation::Concatenate,
             left: lhs.into(),
@@ -349,7 +349,7 @@ impl Expression {
         }
     }
 
-    pub fn alias(lhs: impl Into<Expression>, rhs: impl Into<Expression>) -> BinaryOpData {
+    pub fn alias(lhs: impl Into<Self>, rhs: impl Into<Self>) -> BinaryOpData {
         BinaryOpData {
             op: BinaryOperation::Alias,
             left: lhs.into(),
@@ -357,7 +357,7 @@ impl Expression {
         }
     }
 
-    pub fn and(lhs: impl Into<Expression>, rhs: impl Into<Expression>) -> BinaryOpData {
+    pub fn and(lhs: impl Into<Self>, rhs: impl Into<Self>) -> BinaryOpData {
         BinaryOpData {
             op: BinaryOperation::And,
             left: lhs.into(),
@@ -365,7 +365,7 @@ impl Expression {
         }
     }
 
-    pub fn or(lhs: impl Into<Expression>, rhs: impl Into<Expression>) -> BinaryOpData {
+    pub fn or(lhs: impl Into<Self>, rhs: impl Into<Self>) -> BinaryOpData {
         BinaryOpData {
             op: BinaryOperation::Or,
             left: lhs.into(),
@@ -373,7 +373,7 @@ impl Expression {
         }
     }
 
-    pub fn xor(lhs: impl Into<Expression>, rhs: impl Into<Expression>) -> BinaryOpData {
+    pub fn xor(lhs: impl Into<Self>, rhs: impl Into<Self>) -> BinaryOpData {
         BinaryOpData {
             op: BinaryOperation::Xor,
             left: lhs.into(),
@@ -381,7 +381,7 @@ impl Expression {
         }
     }
 
-    pub fn equate(lhs: impl Into<Expression>, rhs: impl Into<Expression>) -> BinaryOpData {
+    pub fn equate(lhs: impl Into<Self>, rhs: impl Into<Self>) -> BinaryOpData {
         BinaryOpData {
             op: BinaryOperation::Equate,
             left: lhs.into(),
@@ -389,7 +389,7 @@ impl Expression {
         }
     }
 
-    pub fn not_equate(lhs: impl Into<Expression>, rhs: impl Into<Expression>) -> BinaryOpData {
+    pub fn not_equate(lhs: impl Into<Self>, rhs: impl Into<Self>) -> BinaryOpData {
         BinaryOpData {
             op: BinaryOperation::NotEquate,
             left: lhs.into(),
@@ -397,7 +397,7 @@ impl Expression {
         }
     }
 
-    pub fn range(lhs: impl Into<Expression>, rhs: impl Into<Expression>) -> BinaryOpData {
+    pub fn range(lhs: impl Into<Self>, rhs: impl Into<Self>) -> BinaryOpData {
         BinaryOpData {
             op: BinaryOperation::Range,
             left: lhs.into(),
@@ -405,7 +405,7 @@ impl Expression {
         }
     }
 
-    pub fn add(lhs: impl Into<Expression>, rhs: impl Into<Expression>) -> BinaryOpData {
+    pub fn add(lhs: impl Into<Self>, rhs: impl Into<Self>) -> BinaryOpData {
         BinaryOpData {
             op: BinaryOperation::Add,
             left: lhs.into(),
@@ -413,7 +413,7 @@ impl Expression {
         }
     }
 
-    pub fn sub(lhs: impl Into<Expression>, rhs: impl Into<Expression>) -> BinaryOpData {
+    pub fn sub(lhs: impl Into<Self>, rhs: impl Into<Self>) -> BinaryOpData {
         BinaryOpData {
             op: BinaryOperation::Subtract,
             left: lhs.into(),
@@ -421,7 +421,7 @@ impl Expression {
         }
     }
 
-    pub fn mul(lhs: impl Into<Expression>, rhs: impl Into<Expression>) -> BinaryOpData {
+    pub fn mul(lhs: impl Into<Self>, rhs: impl Into<Self>) -> BinaryOpData {
         BinaryOpData {
             op: BinaryOperation::Multiply,
             left: lhs.into(),
@@ -429,7 +429,7 @@ impl Expression {
         }
     }
 
-    pub fn div(lhs: impl Into<Expression>, rhs: impl Into<Expression>) -> BinaryOpData {
+    pub fn div(lhs: impl Into<Self>, rhs: impl Into<Self>) -> BinaryOpData {
         BinaryOpData {
             op: BinaryOperation::Divide,
             left: lhs.into(),
@@ -437,7 +437,7 @@ impl Expression {
         }
     }
 
-    pub fn modulo(lhs: impl Into<Expression>, rhs: impl Into<Expression>) -> BinaryOpData {
+    pub fn modulo(lhs: impl Into<Self>, rhs: impl Into<Self>) -> BinaryOpData {
         BinaryOpData {
             op: BinaryOperation::Modulo,
             left: lhs.into(),
@@ -446,18 +446,18 @@ impl Expression {
     }
 
     pub fn ternary(
-        on_true: impl Into<Expression>,
-        condition: impl Into<Expression>,
-        on_false: Option<impl Into<Expression>>
+        on_true: impl Into<Self>,
+        condition: impl Into<Self>,
+        on_false: Option<impl Into<Self>>
     ) -> TernaryData {
         TernaryData {
             on_true: on_true.into(),
             condition: condition.into(),
-            on_false: on_false.map(|f| f.into())
+            on_false: on_false.map(Into::into)
         }
     }
 
-    pub fn cast(orig: impl Into<Expression>, ty: impl Into<GeneralType>) -> CastData {
+    pub fn cast(orig: impl Into<Self>, ty: impl Into<GeneralType>) -> CastData {
         CastData {
             orig: orig.into(),
             to: ty.into()
@@ -468,11 +468,11 @@ impl Expression {
 impl Locatable for Expression {
     fn location(&self) -> Coordinate {
         match self {
-            Expression::Primary(p) => p.location(),
-            Expression::Unary(u) => u.location(),
-            Expression::Binary(b) => b.location(),
-            Expression::Ternary(t) => t.location(),
-            Expression::Cast(c) => c.location()
+            Self::Primary(p) => p.location(),
+            Self::Unary(u) => u.location(),
+            Self::Binary(b) => b.location(),
+            Self::Ternary(t) => t.location(),
+            Self::Cast(c) => c.location()
         }
     }
 }
@@ -486,8 +486,8 @@ pub enum UnaryOperation {
 impl UnaryOperation {
     pub const fn precedence(self) -> u16 {
         match self {
-            UnaryOperation::Not => 85,
-            UnaryOperation::Buffer => 85
+            Self::Not => 85,
+            Self::Buffer => 85
         }
     }
 }
@@ -500,7 +500,7 @@ pub struct UnaryOpData {
 
 impl From<UnaryOpData> for Expression {
     fn from(value: UnaryOpData) -> Self {
-        Expression::Unary(Box::new(value.synth()))
+        Self::Unary(Box::new(value.synth()))
     }
 }
 
@@ -514,7 +514,7 @@ impl From<UnaryOpData> for UnaryOp {
 
 impl From<UnaryOp> for Expression {
     fn from(value: UnaryOp) -> Self {
-        Expression::Unary(Box::new(value))
+        Self::Unary(Box::new(value))
     }
 }
 
@@ -539,15 +539,15 @@ pub enum BinaryOperation {
 impl BinaryOperation {
     pub const fn precedence(self) -> u16 {
         match self {
-            BinaryOperation::Index | BinaryOperation::Range => 90,
-            BinaryOperation::Concatenate => 80,
-            BinaryOperation::Equate | BinaryOperation::NotEquate => 50,
-            BinaryOperation::And => 40,
-            BinaryOperation::Xor => 30,
-            BinaryOperation::Or => 28,
-            BinaryOperation::Add | BinaryOperation::Subtract => 25,
-            BinaryOperation::Multiply | BinaryOperation::Divide | BinaryOperation::Modulo => 23,
-            BinaryOperation::Alias => 20
+            Self::Index | Self::Range => 90,
+            Self::Concatenate => 80,
+            Self::Equate | Self::NotEquate => 50,
+            Self::And => 40,
+            Self::Xor => 30,
+            Self::Or => 28,
+            Self::Add | Self::Subtract => 25,
+            Self::Multiply | Self::Divide | Self::Modulo => 23,
+            Self::Alias => 20
         }
     }
 }
@@ -561,7 +561,7 @@ pub struct BinaryOpData {
 
 impl From<BinaryOpData> for Expression {
     fn from(value: BinaryOpData) -> Self {
-        Expression::Binary(Box::new(value.synth()))
+        Self::Binary(Box::new(value.synth()))
     }
 }
 
@@ -569,7 +569,7 @@ pub type BinaryOp = Located<BinaryOpData>;
 
 impl From<BinaryOp> for Expression {
     fn from(value: BinaryOp) -> Self {
-        Expression::Binary(Box::new(value))
+        Self::Binary(Box::new(value))
     }
 }
 
@@ -586,7 +586,7 @@ impl TernaryData {
 
 impl From<TernaryData> for Expression {
     fn from(value: TernaryData) -> Self {
-        Expression::Ternary(Box::new(value.synth()))
+        Self::Ternary(Box::new(value.synth()))
     }
 }
 
@@ -594,7 +594,7 @@ pub type Ternary = Located<TernaryData>;
 
 impl From<Ternary> for Expression {
     fn from(value: Ternary) -> Self {
-        Expression::Ternary(Box::new(value))
+        Self::Ternary(Box::new(value))
     }
 }
 
@@ -609,14 +609,14 @@ impl CastData {
 }
 impl From<CastData> for Expression {
     fn from(value: CastData) -> Self {
-        Expression::Cast(Box::new(value.synth()))
+        Self::Cast(Box::new(value.synth()))
     }
 }
 pub type Cast = Located<CastData>;
 
 impl From<Cast> for Expression {
     fn from(value: Cast) -> Self {
-        Expression::Cast(Box::new(value))
+        Self::Cast(Box::new(value))
     }
 }
 
@@ -631,117 +631,117 @@ pub enum Primary {
 impl Locatable for Primary {
     fn location(&self) -> Coordinate {
         match self {
-            Primary::Identifier(i) => i.location(),
-            Primary::Number(n) => n.location(),
-            Primary::String(s) => s.location(),
-            Primary::NoConnect(nc) => nc.location()
+            Self::Identifier(i) => i.location(),
+            Self::Number(n) => n.location(),
+            Self::String(s) => s.location(),
+            Self::NoConnect(nc) => nc.location()
         }
     }
 }
 
 impl<T: Into<Primary>> From<T> for Expression {
     fn from(value: T) -> Self {
-        Expression::Primary(value.into())
+        Self::Primary(value.into())
     }
 }
 
 impl From<Rc<str>> for Primary {
     fn from(value: Rc<str>) -> Self {
-        Primary::Identifier(value.into())
+        Self::Identifier(value.into())
     }
 }
 
 impl From<&Rc<str>> for Primary {
     fn from(value: &Rc<str>) -> Self {
-        Primary::Identifier(value.into())
+        Self::Identifier(value.into())
     }
 }
 
 impl From<Ident> for Primary {
     fn from(value: Ident) -> Self {
-        Primary::Identifier(value)
+        Self::Identifier(value)
     }
 }
 impl From<i128> for Primary {
     fn from(value: i128) -> Self {
-        Primary::Number(value.into())
+        Self::Number(value.into())
     }
 }
 
 impl From<u128> for Primary {
     fn from(value: u128) -> Self {
-        Primary::Number(value.into())
+        Self::Number(value.into())
     }
 }
 impl From<usize> for Primary {
     fn from(value: usize) -> Self {
-        Primary::Number(value.into())
+        Self::Number(value.into())
     }
 }
 
 impl From<isize> for Primary {
     fn from(value: isize) -> Self {
-        Primary::Number(value.into())
+        Self::Number(value.into())
     }
 }
 
 impl From<i64> for Primary {
     fn from(value: i64) -> Self {
-        Primary::Number(value.into())
+        Self::Number(value.into())
     }
 }
 impl From<i32> for Primary {
     fn from(value: i32) -> Self {
-        Primary::Number(value.into())
+        Self::Number(value.into())
     }
 }
 impl From<i16> for Primary {
     fn from(value: i16) -> Self {
-        Primary::Number(value.into())
+        Self::Number(value.into())
     }
 }
 impl From<u32> for Primary {
     fn from(value: u32) -> Self {
-        Primary::Number(value.into())
+        Self::Number(value.into())
     }
 }
 impl From<u16> for Primary {
     fn from(value: u16) -> Self {
-        Primary::Number(value.into())
+        Self::Number(value.into())
     }
 }
 
 impl From<Number> for Primary {
     fn from(value: Number) -> Self {
-        Primary::Number(value)
+        Self::Number(value)
     }
 }
 impl From<crate::BitString> for Primary {
     fn from(value: crate::BitString) -> Self {
-        Primary::String(value.into())
+        Self::String(value.into())
     }
 }
 
 impl From<&crate::BitString> for Primary {
     fn from(value: &crate::BitString) -> Self {
-        Primary::String(value.into())
+        Self::String(value.into())
     }
 }
 
 impl From<BitString> for Primary {
     fn from(value: BitString) -> Self {
-        Primary::String(value)
+        Self::String(value)
     }
 }
 impl From<()> for Primary {
     fn from(value: ()) -> Self {
-        Primary::NoConnect(value.into())
+        Self::NoConnect(value.into())
     }
 }
 
 impl From<NoConnect> for Primary {
     fn from(value: NoConnect) -> Self {
-        Primary::NoConnect(value)
+        Self::NoConnect(value)
     }
 }
 
@@ -774,7 +774,7 @@ impl EntityStatementData {
 
 impl From<EntityStatementData> for ModuleStatement {
     fn from(value: EntityStatementData) -> Self {
-        ModuleStatement::EntityStatement(value.synth())
+        Self::EntityStatement(value.synth())
     }
 }
 
@@ -788,7 +788,7 @@ impl From<EntityStatementData> for EntityStatement {
 
 impl From<EntityStatement> for ModuleStatement {
     fn from(value: EntityStatement) -> Self {
-        ModuleStatement::EntityStatement(value)
+        Self::EntityStatement(value)
     }
 }
 
@@ -824,8 +824,8 @@ pub enum ConnectionType {
 impl Display for ConnectionType {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         match self {
-            ConnectionType::SingleNet => write!(f, "single-net"),
-            ConnectionType::MultiNet => write!(f, "multi-net")
+            Self::SingleNet => write!(f, "single-net"),
+            Self::MultiNet => write!(f, "multi-net")
         }
     }
 }
@@ -868,9 +868,9 @@ pub enum PortDir {
 impl Display for PortDir {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         match self {
-            PortDir::In => write!(f, "in"),
-            PortDir::Out => write!(f, "out"),
-            PortDir::Inout => write!(f, "inout")
+            Self::In => write!(f, "in"),
+            Self::Out => write!(f, "out"),
+            Self::Inout => write!(f, "inout")
         }
     }
 }
@@ -888,15 +888,15 @@ pub enum SynthType {
     Base(BaseSynthType),
     // Since vectors can only be one dimensional, push them down to the base
     Vector(VectorType<BaseSynthType>),
-    Array(Box<ArrayType<SynthType>>)
+    Array(Box<ArrayType<Self>>)
 }
 
 impl Locatable for SynthType {
     fn location(&self) -> Coordinate {
         match self {
-            SynthType::Base(b) => b.coordinate.clone(),
-            SynthType::Vector(v) => v.coordinate.clone(),
-            SynthType::Array(a) => a.coordinate.clone()
+            Self::Base(b) => b.coordinate.clone(),
+            Self::Vector(v) => v.coordinate.clone(),
+            Self::Array(a) => a.coordinate.clone()
         }
     }
 }
@@ -908,7 +908,7 @@ pub enum BaseSynthTy {
 
 impl From<BaseSynthTy> for SynthType {
     fn from(value: BaseSynthTy) -> Self {
-        SynthType::Base(value.into())
+        Self::Base(value.into())
     }
 }
 
@@ -922,7 +922,7 @@ impl From<BaseSynthTy> for BaseSynthType {
 
 impl From<BaseSynthType> for SynthType {
     fn from(value: BaseSynthType) -> Self {
-        SynthType::Base(value)
+        Self::Base(value)
     }
 }
 
@@ -943,7 +943,7 @@ impl<T> VectorTypeData<T> {
 
 impl From<VectorTypeData<BaseSynthType>> for SynthType {
     fn from(value: VectorTypeData<BaseSynthType>) -> Self {
-        SynthType::Vector(value.synth())
+        Self::Vector(value.synth())
     }
 }
 
@@ -957,7 +957,7 @@ impl<T> From<VectorTypeData<T>> for VectorType<T> {
 
 impl From<VectorType<BaseSynthType>> for SynthType {
     fn from(value: VectorType<BaseSynthType>) -> Self {
-        SynthType::Vector(value)
+        Self::Vector(value)
     }
 }
 
@@ -976,8 +976,8 @@ impl<T> ArrayTypeData<T> {
     }
 }
 
-impl From<ArrayTypeData<SynthType>> for SynthType {
-    fn from(value: ArrayTypeData<SynthType>) -> Self {
+impl From<ArrayTypeData<Self>> for SynthType {
+    fn from(value: ArrayTypeData<Self>) -> Self {
         Self::Array(Box::new(value.synth()))
     }
 }
@@ -990,8 +990,8 @@ impl<T> From<ArrayTypeData<T>> for ArrayType<T> {
     }
 }
 
-impl From<ArrayType<SynthType>> for SynthType {
-    fn from(value: ArrayType<SynthType>) -> Self {
+impl From<ArrayType<Self>> for SynthType {
+    fn from(value: ArrayType<Self>) -> Self {
         Self::Array(Box::new(value))
     }
 }
@@ -1000,7 +1000,7 @@ impl From<ArrayType<SynthType>> for SynthType {
 pub enum GeneralType {
     Base(BaseType),
     Vector(VectorType<BaseType>),
-    Array(Box<ArrayType<GeneralType>>)
+    Array(Box<ArrayType<Self>>)
 }
 
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]
@@ -1048,14 +1048,14 @@ impl From<VectorType<BaseType>> for GeneralType {
     }
 }
 
-impl From<ArrayTypeData<GeneralType>> for GeneralType {
-    fn from(value: ArrayTypeData<GeneralType>) -> Self {
+impl From<ArrayTypeData<Self>> for GeneralType {
+    fn from(value: ArrayTypeData<Self>) -> Self {
         Self::Array(Box::new(value.synth()))
     }
 }
 
-impl From<ArrayType<GeneralType>> for GeneralType {
-    fn from(value: ArrayType<GeneralType>) -> Self {
+impl From<ArrayType<Self>> for GeneralType {
+    fn from(value: ArrayType<Self>) -> Self {
         Self::Array(Box::new(value))
     }
 }
@@ -1068,7 +1068,7 @@ pub struct ProcessData {
 }
 
 impl ProcessData {
-    pub fn new_combinational(name: impl Into<Ident>) -> ProcessData {
+    pub fn new_combinational(name: impl Into<Ident>) -> Self {
         Self {
             name: name.into(),
             sensitivity: None,
@@ -1079,7 +1079,7 @@ impl ProcessData {
     pub fn new_sequential(
         name: impl Into<Ident>,
         sensitivity: impl Into<Expression>
-    ) -> ProcessData {
+    ) -> Self {
         Self {
             name: name.into(),
             sensitivity: Some(sensitivity.into()),
@@ -1560,8 +1560,8 @@ impl From<ForLoopData> for ForLoop {
     }
 }
 
-impl From<Vec<ProcessStatement>> for ProcessStatement {
-    fn from(value: Vec<ProcessStatement>) -> Self {
+impl From<Vec<Self>> for ProcessStatement {
+    fn from(value: Vec<Self>) -> Self {
         Self::Block(value.into())
     }
 }
@@ -1592,10 +1592,9 @@ impl<T: Into<AttributedProcessStatement>> From<Vec<T>> for Block {
     fn from(value: Vec<T>) -> Self {
         value
             .into_iter()
-            .map(|x| x.into())
+            .map(Into::into)
             .collect::<Vec<_>>()
             .synth()
-            .into()
     }
 }
 

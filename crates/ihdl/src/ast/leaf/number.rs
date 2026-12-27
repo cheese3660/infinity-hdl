@@ -57,12 +57,12 @@ impl_number_conversions!(
 );
 
 impl Number {
-    pub fn new<T>(location: Coordinate, value: T) -> Number
+    pub fn new<T>(location: Coordinate, value: T) -> Self
     where
         T: TryInto<IhdlNumber>,
         T::Error: std::fmt::Debug
     {
-        Number {
+        Self {
             location,
             value: value.try_into().unwrap()
         }

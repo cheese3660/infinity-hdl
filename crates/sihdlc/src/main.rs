@@ -83,7 +83,7 @@ output="./main.logicworld"
             )
             .unwrap();
             fs::create_dir_all("./src").unwrap();
-            fs::write("./src/Main.sihdl", "module Main;".as_bytes()).unwrap()
+            fs::write("./src/Main.sihdl", "module Main;".as_bytes()).unwrap();
         }
         Commands::Compile { target } => {
             // Let's just load the config, this is going to be a very simple
@@ -108,7 +108,7 @@ output="./main.logicworld"
                         .elaborate_module(Rc::from(target.module.as_str()), target.target_type)
                         .unwrap();
                     let built = world.build::<Vec<u8>>();
-                    fs::write(target.output.clone(), built).unwrap()
+                    fs::write(target.output.clone(), built).unwrap();
                 }
                 _ => panic!("Unknown world type {}", config.options.world_type)
             }

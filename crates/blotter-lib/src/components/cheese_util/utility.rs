@@ -13,11 +13,11 @@ pub struct BinaryToBCD {
 }
 
 impl BinaryToBCD {
-    pub fn new(size: BinaryTOBCDSize) -> BinaryToBCD {
-        BinaryToBCD { size }
+    pub const fn new(size: BinaryTOBCDSize) -> Self {
+        Self { size }
     }
 
-    pub fn digits_from_bits(bits: u16) -> u16 {
+    pub const fn digits_from_bits(bits: u16) -> u16 {
         let mut max_num = (1u64 << bits) - 1;
         let mut num_digits = 0;
         while max_num > 0 {
@@ -53,7 +53,7 @@ impl ComponentInterface for BinaryToBCD {
     }
 
     fn initial_state(&self, input_state: SmallBitVec) -> SmallBitVec {
-        let digits = BinaryToBCD::digits_from_bits(self.num_inputs()) as usize;
+        let digits = Self::digits_from_bits(self.num_inputs()) as usize;
         let mut val = 0;
         for i in 0..digits {
             if input_state[i] {
@@ -63,7 +63,7 @@ impl ComponentInterface for BinaryToBCD {
 
         let mut output = SmallBitVec::from_elem(digits * 4, false);
 
-        let mut digit = 0usize;
+        let digit = 0usize;
 
         while val > 0 {
             let mut bc = val % 10;
@@ -76,7 +76,7 @@ impl ComponentInterface for BinaryToBCD {
             bc >>= 1;
             output.set(digit * 4 + 3, bc & 1 == 1);
 
-            val /= 10
+            val /= 10;
         }
 
         output

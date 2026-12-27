@@ -1,6 +1,6 @@
 ﻿use infinity_hdl::project::Project;
 
-pub const SOURCE: &'static str = r#"
+pub const SOURCE: &str = r#"
 module Symphony.RegisterFile;
 
 

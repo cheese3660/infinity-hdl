@@ -61,14 +61,14 @@ pub struct StructuralModule<C: BaseWorld> {
 impl<C: BaseWorld> Module<C> {
     pub fn dump(&self) {
         match self {
-            Module::Builtin(_) => println!("(builtin)"),
-            Module::Structural(s) => {
+            Self::Builtin(_) => println!("(builtin)"),
+            Self::Structural(s) => {
                 println!("  imports:");
-                for (id, _) in s.imports.iter() {
+                for id in s.imports.keys() {
                     println!("    {id}");
                 }
                 println!("  ports:");
-                for p in s.port_specs.iter() {
+                for p in &s.port_specs {
                     println!(
                         "    {}: {} of size {}",
                         p.name,
@@ -78,12 +78,12 @@ impl<C: BaseWorld> Module<C> {
                             PortDir::Inout => "inout"
                         },
                         p.size
-                    )
+                    );
                 }
                 println!("  instantiations:");
-                for (name, (module, generics)) in s.instantiations.iter() {
-                    if generics.len() == 0 {
-                        println!("    {name}: {module}")
+                for (name, (module, generics)) in &s.instantiations {
+                    if generics.is_empty() {
+                        println!("    {name}: {module}");
                     } else {
                         println!(
                             "    {name}: {module}<{}>",
@@ -92,21 +92,21 @@ impl<C: BaseWorld> Module<C> {
                                 .map(|(name, value)| format!("{name} := {value}"))
                                 .collect::<Vec<_>>()
                                 .join(", ")
-                        )
+                        );
                     }
                 }
                 println!("  local nets:");
                 for (id, members) in s.local_nets.iter().enumerate() {
                     println!("    {id}:");
-                    for member in members.iter() {
+                    for member in members {
                         match member {
                             LocalNetMember::Port { name, bit } => println!("      {name}[{bit}]"),
                             LocalNetMember::Instance { name, port, bit } => {
-                                println!("      {name}.{port}[{bit}]")
+                                println!("      {name}.{port}[{bit}]");
                             }
                             LocalNetMember::One => println!("      '1'"),
                             LocalNetMember::InstanceMulti { name, port, bit } => {
-                                println!("      {name}.{port}[{bit}] (multi)")
+                                println!("      {name}.{port}[{bit}] (multi)");
                             }
                         }
                     }

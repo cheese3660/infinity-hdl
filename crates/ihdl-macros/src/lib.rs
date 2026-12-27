@@ -18,7 +18,7 @@ use syn::{
 #[proc_macro_derive(CloneIn)]
 pub fn derive_clone_in(input: TokenStream) -> TokenStream {
     expand(input.into())
-        .unwrap_or_else(|e| e.to_compile_error().into())
+        .unwrap_or_else(|e| e.to_compile_error())
         .into()
 }
 

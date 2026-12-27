@@ -1,6 +1,6 @@
 ﻿use infinity_hdl::project::Project;
 
-const SOURCE: &'static str = r#"
+const SOURCE: &str = r#"
 module Counter;
 port in Clock : bit;
 port in Reset : bit;

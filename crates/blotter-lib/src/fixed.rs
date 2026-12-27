@@ -8,60 +8,60 @@ use std::str::FromStr;
 #[derive(Clone, Copy, Default)]
 pub struct Fixed(pub i32);
 
-impl Add<Fixed> for Fixed {
-    type Output = Fixed;
-    fn add(self, rhs: Fixed) -> Self::Output {
-        Fixed(self.0 + rhs.0)
+impl Add<Self> for Fixed {
+    type Output = Self;
+    fn add(self, rhs: Self) -> Self::Output {
+        Self(self.0 + rhs.0)
     }
 }
 // I think we can assume that a double holds the precision of a fixed point number
 impl Add<f64> for Fixed {
-    type Output = Fixed;
+    type Output = Self;
     fn add(self, rhs: f64) -> Self::Output {
         let cur: f64 = self.into();
         (cur + rhs).into()
     }
 }
 
-impl Sub<Fixed> for Fixed {
-    type Output = Fixed;
-    fn sub(self, rhs: Fixed) -> Self::Output {
-        Fixed(self.0 - rhs.0)
+impl Sub<Self> for Fixed {
+    type Output = Self;
+    fn sub(self, rhs: Self) -> Self::Output {
+        Self(self.0 - rhs.0)
     }
 }
 
 impl Sub<f64> for Fixed {
-    type Output = Fixed;
+    type Output = Self;
     fn sub(self, rhs: f64) -> Self::Output {
         let cur: f64 = self.into();
         (cur - rhs).into()
     }
 }
 
-impl Mul<Fixed> for Fixed {
-    type Output = Fixed;
-    fn mul(self, rhs: Fixed) -> Self::Output {
-        Fixed((((self.0 as i64) * (rhs.0 as i64)) / 1000) as i32)
+impl Mul<Self> for Fixed {
+    type Output = Self;
+    fn mul(self, rhs: Self) -> Self::Output {
+        Self((((self.0 as i64) * (rhs.0 as i64)) / 1000) as i32)
     }
 }
 
 impl Mul<f64> for Fixed {
-    type Output = Fixed;
+    type Output = Self;
     fn mul(self, rhs: f64) -> Self::Output {
         let cur: f64 = self.into();
         (cur * rhs).into()
     }
 }
 
-impl Div<Fixed> for Fixed {
-    type Output = Fixed;
-    fn div(self, rhs: Fixed) -> Self::Output {
-        Fixed(((self.0 as i64 * 1000) / (rhs.0 as i64)) as i32)
+impl Div<Self> for Fixed {
+    type Output = Self;
+    fn div(self, rhs: Self) -> Self::Output {
+        Self(((self.0 as i64 * 1000) / (rhs.0 as i64)) as i32)
     }
 }
 
 impl Div<f64> for Fixed {
-    type Output = Fixed;
+    type Output = Self;
     fn div(self, rhs: f64) -> Self::Output {
         let cur: f64 = self.into();
         (cur / rhs).into()
@@ -69,45 +69,45 @@ impl Div<f64> for Fixed {
 }
 
 impl Neg for Fixed {
-    type Output = Fixed;
+    type Output = Self;
     fn neg(self) -> Self::Output {
-        Fixed(-self.0)
+        Self(-self.0)
     }
 }
 
 impl From<i32> for Fixed {
     fn from(int: i32) -> Self {
-        Fixed(int * 1000)
+        Self(int * 1000)
     }
 }
 
 impl From<Fixed> for i32 {
-    fn from(fixed: Fixed) -> i32 {
+    fn from(fixed: Fixed) -> Self {
         fixed.0 / 1000
     }
 }
 
 impl From<f32> for Fixed {
     fn from(float: f32) -> Self {
-        Fixed((float * 1000.0) as i32)
+        Self((float * 1000.0) as i32)
     }
 }
 
 impl From<Fixed> for f32 {
-    fn from(fixed: Fixed) -> f32 {
-        fixed.0 as f32 / 1000.0
+    fn from(fixed: Fixed) -> Self {
+        fixed.0 as Self / 1000.0
     }
 }
 
 impl From<f64> for Fixed {
     fn from(float: f64) -> Self {
-        Fixed((float * 1000.0) as i32)
+        Self((float * 1000.0) as i32)
     }
 }
 
 impl From<Fixed> for f64 {
-    fn from(fixed: Fixed) -> f64 {
-        fixed.0 as f64 / 1000.0
+    fn from(fixed: Fixed) -> Self {
+        fixed.0 as Self / 1000.0
     }
 }
 
@@ -162,10 +162,10 @@ impl FromStr for Fixed {
                     if let Some(d) = c.to_digit(10) {
                         integer *= 10;
                         integer += d as i32;
-                        if (sign && (-integer) < (i32::MIN / 1000)) {
+                        if sign && (-integer) < (i32::MIN / 1000) {
                             return Err(FixedError::Underflow);
                         }
-                        else if (integer > (i32::MAX / 1000)) {
+                        else if integer > (i32::MAX / 1000) {
                             return Err(FixedError::Overflow);
                         }
                         FixedFromStrState::Integral
@@ -196,9 +196,9 @@ impl FromStr for Fixed {
             }
         }
         if sign {
-            Ok(Fixed((-integer * 1000) - fraction))
+            Ok(Self((-integer * 1000) - fraction))
         } else {
-            Ok(Fixed((integer * 1000) + fraction))
+            Ok(Self((integer * 1000) + fraction))
         }
     }
 }
@@ -207,7 +207,7 @@ impl Display for Fixed {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let integral = self.0 / 1000;
         let fractional = (self.0 % 1000).abs();
-        write!(f, "{}.{:03}", integral, fractional)
+        write!(f, "{integral}.{fractional:03}")
     }
 }
 
@@ -215,7 +215,7 @@ impl Debug for Fixed {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         let integral = self.0 / 1000;
         let fractional = (self.0 % 1000).abs();
-        write!(f, "{}.{:03}", integral, fractional)
+        write!(f, "{integral}.{fractional:03}")
     }
 }
 
@@ -241,7 +241,7 @@ pub struct FixedVec3 {
 impl FixedVec3 {
     pub fn new(x: impl Into<Fixed>, y: impl Into<Fixed>, z: impl Into<Fixed>) -> Self
     {
-        FixedVec3 {
+        Self {
             x: x.into(),
             y: y.into(),
             z: z.into()
@@ -263,11 +263,11 @@ impl FixedVec3 {
     
 }
 
-impl Add<FixedVec3> for FixedVec3 {
-    type Output = FixedVec3;
+impl Add<Self> for FixedVec3 {
+    type Output = Self;
 
-    fn add(self, rhs: FixedVec3) -> Self::Output {
-        FixedVec3 {
+    fn add(self, rhs: Self) -> Self::Output {
+        Self {
             x: self.x + rhs.x,
             y: self.y + rhs.y,
             z: self.z + rhs.z
@@ -275,10 +275,10 @@ impl Add<FixedVec3> for FixedVec3 {
     }
 }
 
-impl Sub<FixedVec3> for FixedVec3 {
-    type Output = FixedVec3;
-    fn sub(self, rhs: FixedVec3) -> Self::Output {
-        FixedVec3 {
+impl Sub<Self> for FixedVec3 {
+    type Output = Self;
+    fn sub(self, rhs: Self) -> Self::Output {
+        Self {
             x: self.x - rhs.x,
             y: self.y - rhs.y,
             z: self.z - rhs.z
@@ -287,9 +287,9 @@ impl Sub<FixedVec3> for FixedVec3 {
 }
 
 impl Neg for FixedVec3 {
-    type Output = FixedVec3;
+    type Output = Self;
     fn neg(self) -> Self::Output {
-        FixedVec3 {
+        Self {
             x: -self.x,
             y: -self.y,
             z: -self.z
@@ -298,9 +298,9 @@ impl Neg for FixedVec3 {
 }
 
 impl Mul<Fixed> for FixedVec3 {
-    type Output = FixedVec3;
+    type Output = Self;
     fn mul(self, rhs: Fixed) -> Self::Output {
-        FixedVec3 {
+        Self {
             x: self.x * rhs,
             y: self.y * rhs,
             z: self.z * rhs
@@ -309,9 +309,9 @@ impl Mul<Fixed> for FixedVec3 {
 }
 
 impl Mul<f64> for FixedVec3 {
-    type Output = FixedVec3;
+    type Output = Self;
     fn mul(self, rhs: f64) -> Self::Output {
-        FixedVec3 {
+        Self {
             x: self.x * rhs,
             y: self.y * rhs,
             z: self.z * rhs
@@ -320,9 +320,9 @@ impl Mul<f64> for FixedVec3 {
 }
 
 impl Div<Fixed> for FixedVec3 {
-    type Output = FixedVec3;
+    type Output = Self;
     fn div(self, rhs: Fixed) -> Self::Output {
-        FixedVec3 {
+        Self {
             x: self.x / rhs,
             y: self.y / rhs,
             z: self.z / rhs
@@ -331,9 +331,9 @@ impl Div<Fixed> for FixedVec3 {
 }
 
 impl Div<f64> for FixedVec3 {
-    type Output = FixedVec3;
+    type Output = Self;
     fn div(self, rhs: f64) -> Self::Output {
-        FixedVec3 {
+        Self {
             x: self.x / rhs,
             y: self.y / rhs,
             z: self.z / rhs

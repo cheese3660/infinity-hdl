@@ -20,7 +20,7 @@ pub struct SevenSegment {
 }
 
 impl SevenSegment {
-    pub fn new(size: SevenSegmentSize, hex: bool) -> Self {
+    pub const fn new(size: SevenSegmentSize, hex: bool) -> Self {
         Self {
             size,
             hex,
@@ -28,7 +28,7 @@ impl SevenSegment {
         }
     }
 
-    pub fn with_color(size: SevenSegmentSize, hex: bool, color: Color24) -> Self {
+    pub const fn with_color(size: SevenSegmentSize, hex: bool, color: Color24) -> Self {
         Self {
             size,
             hex,
@@ -87,7 +87,7 @@ pub struct ResizeableSevenSegment {
 
 
 impl ResizeableSevenSegment {
-    pub fn new(scale: i32, hex: bool) -> Self {
+    pub const fn new(scale: i32, hex: bool) -> Self {
         Self {
             scale,
             hex,
@@ -95,7 +95,7 @@ impl ResizeableSevenSegment {
         }
     }
 
-    pub fn with_color(scale: i32, hex: bool, color: Color24) -> Self {
+    pub const fn with_color(scale: i32, hex: bool, color: Color24) -> Self {
         Self {
             scale,
             hex,

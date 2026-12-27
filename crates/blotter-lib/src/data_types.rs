@@ -18,8 +18,8 @@ macro_rules! color_const {
 }
 
 impl Color24 {
-    fn new(r: u8, g: u8, b: u8) -> Color24 {
-        Color24 {
+    const fn new(r: u8, g: u8, b: u8) -> Self {
+        Self {
             r,g,b
         }
     }
@@ -1041,7 +1041,7 @@ impl Display for Version {
 impl From<String> for Version {
     fn from(value: String) -> Self {
         let values: Vec<&str> = value.split('.').collect();
-        Version {
+        Self {
             major: values[0].parse().unwrap(),
             minor: values.get(1).map(|x| x.parse().unwrap()).unwrap_or(-1),
             patch: values.get(2).map(|x| x.parse().unwrap()).unwrap_or(-1),
@@ -1053,7 +1053,7 @@ impl From<String> for Version {
 impl From<&str> for Version {
     fn from(value: &str) -> Self {
         let values: Vec<&str> = value.split('.').collect();
-        Version {
+        Self {
             major: values[0].parse().unwrap(),
             minor: values.get(1).map(|x| x.parse().unwrap()).unwrap_or(-1),
             patch: values.get(2).map(|x| x.parse().unwrap()).unwrap_or(-1),

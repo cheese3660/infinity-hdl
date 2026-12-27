@@ -11,7 +11,7 @@ pub trait NetId {
 }
 impl NetId for GlobalNetId {
     fn create(v: usize) -> Self {
-        GlobalNetId(v)
+        Self(v)
     }
     fn index(self) -> usize {
         self.0
@@ -20,7 +20,7 @@ impl NetId for GlobalNetId {
 
 impl NetId for LocalNetId {
     fn create(v: usize) -> Self {
-        LocalNetId(v)
+        Self(v)
     }
     fn index(self) -> usize {
         self.0
@@ -67,7 +67,7 @@ pub fn merge_nets<T: NetId + Copy, TNetItem: Default>(
     // Atomic vector merge
     let num_nets = nets.len();
     let mut parent: Vec<usize> = (0..num_nets).collect();
-    fn find(parent: &mut [usize], mut x: usize) -> usize {
+    const fn find(parent: &mut [usize], mut x: usize) -> usize {
         while parent[x] != x {
             parent[x] = parent[parent[x]];
             x = parent[x];
@@ -113,7 +113,7 @@ pub fn merge_nets<T: NetId + Copy, TNetItem: Default>(
 
     with_remap(&remap);
 
-    a.into_iter()
+    a.iter()
         .zip(b)
         .map(|(na, nb)| na.or(*nb).map(|id| remap[id.index()]))
         .collect()

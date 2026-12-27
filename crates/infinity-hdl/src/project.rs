@@ -98,7 +98,7 @@ impl Project {
         let rc_path = self.parser_state.intern(path);
         // self.sources.push((rc_path, doc.to_owned()));
         self.cache.insert(rc_path, doc.to_string());
-        let res = parse_file(path, &doc, &mut self.parser_state);
+        let res = parse_file(path, doc, &mut self.parser_state);
         self.ingest_common(res)
     }
 
@@ -106,7 +106,7 @@ impl Project {
         let values = self
             .module_definitions
             .values()
-            .map(|def| Rc::clone(&def))
+            .map(Rc::clone)
             .collect::<Vec<_>>();
 
         for def in values {
@@ -119,7 +119,7 @@ impl Project {
         let values = self
             .module_definitions
             .values()
-            .map(|def| Rc::clone(&def))
+            .map(Rc::clone)
             .collect::<Vec<_>>();
         for def in values {
             let mut borrowed = def.borrow_mut();
@@ -131,7 +131,7 @@ impl Project {
         let values = self
             .module_definitions
             .values()
-            .map(|def| Rc::clone(&def))
+            .map(Rc::clone)
             .collect::<Vec<_>>();
         for def in values {
             let mut borrowed = def.borrow_mut();
@@ -177,7 +177,7 @@ impl Project {
         let values = self
             .module_definitions
             .values()
-            .map(|def| Rc::clone(&def))
+            .map(Rc::clone)
             .collect::<Vec<_>>();
         for def in values {
             let mut borrowed = def.borrow_mut();
@@ -188,7 +188,7 @@ impl Project {
     pub fn export_all(&mut self) -> anyhow::Result<SIHDLExport> {
         let mut export: SIHDLExport = Default::default();
         for g in self.generators.iter() {
-            export.modules.push((*g.generated_definition).clone())
+            export.modules.push((*g.generated_definition).clone());
         }
         let mut errored = false;
         for m in self.module_definitions.values() {

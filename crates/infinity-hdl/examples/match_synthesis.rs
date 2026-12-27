@@ -1,6 +1,6 @@
 ﻿use infinity_hdl::project::Project;
 
-const SOURCE: &'static str = "module Mux4;
+const SOURCE: &str = "module Mux4;
 
 port in Sel : bit[1:0];
 port in D0  : bit[3:0];

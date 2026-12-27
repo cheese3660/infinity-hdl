@@ -48,8 +48,8 @@ impl ComponentInterface for XorGate {
 pub struct AndGate(u16);
 
 impl AndGate {
-    pub fn new(input_count: u16) -> Self {
-        AndGate(input_count)
+    pub const fn new(input_count: u16) -> Self {
+        Self(input_count)
     }
 }
 
@@ -74,8 +74,8 @@ pub struct Delayer {
 }
 
 impl Delayer {
-    pub fn new(delay_in_ticks: i32) -> Self {
-        Delayer {
+    pub const fn new(delay_in_ticks: i32) -> Self {
+        Self {
             delay_in_ticks,
             delay_counter: 0
         }
@@ -214,7 +214,7 @@ impl ComponentInterface for Buffer {
         "MHG.Buffer_WithOutput"
     }
     fn initial_state(&self, input_state: SmallBitVec) -> SmallBitVec {
-        input_state.clone()
+        input_state
     }
 }
 

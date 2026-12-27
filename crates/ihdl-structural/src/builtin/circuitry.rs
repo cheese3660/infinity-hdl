@@ -136,7 +136,7 @@ where
     C::Item: From<Inverter>
 {
     fn create() -> Vec<Box<dyn IhdlBuiltin<C>>> {
-        vec![Box::new(InverterBuiltin)]
+        vec![Box::new(Self)]
     }
 }
 
@@ -215,7 +215,7 @@ where
     C::Item: From<XorGate>
 {
     fn create() -> Vec<Box<dyn IhdlBuiltin<C>>> {
-        vec![Box::new(XorGateBuiltin)]
+        vec![Box::new(Self)]
     }
 }
 
@@ -224,7 +224,7 @@ pub struct AndGateBuiltin;
 
 impl AndGateBuiltin {
     fn port_size(generics: &HashMap<Rc<str>, u16>) -> u16 {
-        generics.get("InputCount").map(|v| *v).unwrap_or(2)
+        generics.get("InputCount").copied().unwrap_or(2)
     }
 }
 impl<C: BaseWorld> IhdlBuiltin<C> for AndGateBuiltin
@@ -317,7 +317,7 @@ where
     C::Item: From<AndGate>
 {
     fn create() -> Vec<Box<dyn IhdlBuiltin<C>>> {
-        vec![Box::new(AndGateBuiltin)]
+        vec![Box::new(Self)]
     }
 }
 
@@ -347,8 +347,8 @@ where
     ) {
         let mut errors = SmallVec::new();
         let delay = Self::get_delay(generics);
-        if let None = delay {
-            errors.push(GenericResolutionError::MissingRequired("Delay"))
+        if delay.is_none() {
+            errors.push(GenericResolutionError::MissingRequired("Delay"));
         };
         for k in generics.keys().filter(|x| x.as_ref() != "Delay") {
             errors.push(GenericResolutionError::Unknown(k.clone()));
@@ -395,7 +395,7 @@ where
     C::Item: From<Delayer>
 {
     fn create() -> Vec<Box<dyn IhdlBuiltin<C>>> {
-        vec![Box::new(DelayerBuiltin)]
+        vec![Box::new(Self)]
     }
 }
 
@@ -403,7 +403,7 @@ where
 pub struct DLatchBuiltin;
 impl DLatchBuiltin {
     fn get_value(generics: &HashMap<Rc<str>, u16>) -> u16 {
-        generics.get("Value").map(|v| *v).unwrap_or(0)
+        generics.get("Value").copied().unwrap_or(0)
     }
 }
 impl<C: BaseWorld> IhdlBuiltin<C> for DLatchBuiltin
@@ -499,7 +499,7 @@ where
     C::Item: From<DLatch>
 {
     fn create() -> Vec<Box<dyn IhdlBuiltin<C>>> {
-        vec![Box::new(DLatchBuiltin)]
+        vec![Box::new(Self)]
     }
 }
 
@@ -569,7 +569,7 @@ where
     C::Item: From<Randomizer>
 {
     fn create() -> Vec<Box<dyn IhdlBuiltin<C>>> {
-        vec![Box::new(RandomizerBuiltin)]
+        vec![Box::new(Self)]
     }
 }
 
@@ -667,7 +667,7 @@ where
     C::Item: From<Relay>
 {
     fn create() -> Vec<Box<dyn IhdlBuiltin<C>>> {
-        vec![Box::new(RelayBuiltin)]
+        vec![Box::new(Self)]
     }
 }
 
@@ -737,7 +737,7 @@ where
     C::Item: From<Buffer>
 {
     fn create() -> Vec<Box<dyn IhdlBuiltin<C>>> {
-        vec![Box::new(BufferBuiltin)]
+        vec![Box::new(Self)]
     }
 }
 
@@ -811,7 +811,7 @@ where
     C::Item: From<FastBuffer>
 {
     fn create() -> Vec<Box<dyn IhdlBuiltin<C>>> {
-        vec![Box::new(FastBufferBuiltin)]
+        vec![Box::new(Self)]
     }
 }
 

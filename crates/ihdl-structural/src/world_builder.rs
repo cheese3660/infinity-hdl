@@ -99,7 +99,7 @@ pub struct Rect {
 
 impl Rect {
     #[inline]
-    pub fn intersects(&self, other: &Rect) -> bool {
+    pub const fn intersects(&self, other: &Self) -> bool {
         self.x < other.x + other.w
             && self.x + self.w > other.x
             && self.z < other.z + other.d
@@ -110,7 +110,7 @@ impl Rect {
 fn intersects(to_place: Rect, boxes: &SmallVec<[Rect; 16]>) -> bool {
     // let (x, y, w, d) = to_place;
     // for (cx, cy, cw, cd) in boxes.iter() {}
-    for b in boxes.iter() {
+    for b in boxes {
         if to_place.intersects(b) {
             return true;
         }
@@ -121,7 +121,7 @@ fn intersects(to_place: Rect, boxes: &SmallVec<[Rect; 16]>) -> bool {
 impl GridPlacement {
     // First pass placement solver - could be improved, but starts by trying to pack each thing into
     // small grid cells and building a squarelike shape from there
-    pub fn solve(from: Vec<(i32, i32)>, config: &ProjectConfig) -> GridPlacement {
+    pub fn solve(from: Vec<(i32, i32)>, config: &ProjectConfig) -> Self {
         // Alright first let's find the max dimension
         let dimension = from
             .iter()
@@ -179,11 +179,11 @@ impl GridPlacement {
                     w: sx,
                     d: sz
                 });
-                offsets[idx] = ((cell_x * dimension, cell_z * dimension));
+                offsets[idx] = (cell_x * dimension, cell_z * dimension);
             }
         }
 
-        GridPlacement {
+        Self {
             width: cells_x * dimension,
             depth: cells_z * dimension,
             offset_queue: offsets

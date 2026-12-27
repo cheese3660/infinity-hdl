@@ -139,7 +139,7 @@ SumXor: XorGate(
 );
 "#;
 
-static SAVE_PATH: &'static str = "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Logic \
+static SAVE_PATH: &str = "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Logic \
                                   World\\saves\\Test World\\data.logicworld";
 
 fn main() {

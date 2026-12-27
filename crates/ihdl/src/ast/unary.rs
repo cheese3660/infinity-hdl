@@ -27,15 +27,15 @@ pub enum UnaryOperation {
 impl UnaryOperation {
     pub const fn precedence(self) -> u16 {
         match self {
-            UnaryOperation::Not => NOT_PRECEDENCE,
-            UnaryOperation::Buffer => BUFFER_PRECEDENCE
+            Self::Not => NOT_PRECEDENCE,
+            Self::Buffer => BUFFER_PRECEDENCE
         }
     }
 
     pub const fn operator(self) -> &'static str {
         match self {
-            UnaryOperation::Not => "not",
-            UnaryOperation::Buffer => "buffer"
+            Self::Not => "not",
+            Self::Buffer => "buffer"
         }
     }
 }

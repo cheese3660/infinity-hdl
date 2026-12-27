@@ -99,8 +99,8 @@ impl chumsky::span::Span for Coordinate {
 }
 
 impl Coordinate {
-    pub fn union(&self, other: &Coordinate) -> Coordinate {
-        Coordinate {
+    pub fn union(&self, other: &Self) -> Self {
+        Self {
             filename: self.filename.clone(),
             start: self.start.min(other.start),
             length: self.end().max(other.end()) - self.start.min(other.start)
@@ -109,8 +109,8 @@ impl Coordinate {
     pub fn create_error(
         &self,
         message: impl Into<String>,
-        addendums: impl IntoIterator<Item = Label<Coordinate>>
-    ) -> Report<Coordinate> {
+        addendums: impl IntoIterator<Item = Label<Self>>
+    ) -> Report<Self> {
         let mut builder = self.start_error(message);
         for item in addendums.into_iter() {
             builder = builder.with_label(item);
@@ -118,7 +118,7 @@ impl Coordinate {
         builder.finish()
     }
 
-    pub fn start_error(&self, message: impl Into<String>) -> ReportBuilder<Coordinate> {
+    pub fn start_error(&self, message: impl Into<String>) -> ReportBuilder<Self> {
         Report::build(ReportKind::Error, self.clone())
             .with_config(Config::new().with_index_type(IndexType::Byte))
             .with_message(message.into())
@@ -127,15 +127,15 @@ impl Coordinate {
     pub fn create_warning(
         &self,
         message: impl Into<String>,
-        addendums: impl IntoIterator<Item = Label<Coordinate>>
-    ) -> Report<Coordinate> {
+        addendums: impl IntoIterator<Item = Label<Self>>
+    ) -> Report<Self> {
         let mut builder = self.start_warning(message);
         for item in addendums.into_iter() {
             builder = builder.with_label(item);
         }
         builder.finish()
     }
-    pub fn start_warning(&self, message: impl Into<String>) -> ReportBuilder<Coordinate> {
+    pub fn start_warning(&self, message: impl Into<String>) -> ReportBuilder<Self> {
         Report::build(ReportKind::Warning, self.clone())
             .with_config(Config::new().with_index_type(IndexType::Byte))
             .with_message(message.into())
@@ -144,8 +144,8 @@ impl Coordinate {
     pub fn create_note(
         &self,
         message: impl Into<String>,
-        addendums: impl IntoIterator<Item = Label<Coordinate>>
-    ) -> Report<Coordinate> {
+        addendums: impl IntoIterator<Item = Label<Self>>
+    ) -> Report<Self> {
         let mut builder = self.start_note(message);
         for item in addendums.into_iter() {
             builder = builder.with_label(item);
@@ -153,27 +153,27 @@ impl Coordinate {
         builder.finish()
     }
 
-    pub fn start_note(&self, message: impl Into<String>) -> ReportBuilder<Coordinate> {
+    pub fn start_note(&self, message: impl Into<String>) -> ReportBuilder<Self> {
         Report::build(ReportKind::Advice, self.clone())
             .with_config(Config::new().with_index_type(IndexType::Byte))
             .with_message(message.into())
     }
 
-    pub fn error_addendum(&self, message: impl Into<String>, order: i32) -> Label<Coordinate> {
+    pub fn error_addendum(&self, message: impl Into<String>, order: i32) -> Label<Self> {
         Label::new(self.clone())
             .with_message(message.into())
             .with_color(Color::Red)
             .with_order(order)
     }
 
-    pub fn warn_addendum(&self, message: impl Into<String>, order: i32) -> Label<Coordinate> {
+    pub fn warn_addendum(&self, message: impl Into<String>, order: i32) -> Label<Self> {
         Label::new(self.clone())
             .with_message(message.into())
             .with_color(Color::Yellow)
             .with_order(order)
     }
 
-    pub fn note_addendum(&self, message: impl Into<String>, order: i32) -> Label<Coordinate> {
+    pub fn note_addendum(&self, message: impl Into<String>, order: i32) -> Label<Self> {
         Label::new(self.clone())
             .with_message(message.into())
             .with_color(Color::Cyan)
@@ -321,7 +321,7 @@ pub struct Located<T> {
 }
 
 impl<T> Located<T> {
-    pub fn new(coordinate: Coordinate, value: T) -> Self {
+    pub const fn new(coordinate: Coordinate, value: T) -> Self {
         Self { coordinate, value }
     }
 }
@@ -441,17 +441,17 @@ pub struct BitString {
 }
 
 impl BitString {
-    pub fn from_binary(bin: &str) -> BitString {
+    pub fn from_binary(bin: &str) -> Self {
         let mut bits = SmallBitVec::new();
         let mut dont_care = SmallBitVec::new();
         for ch in bin.chars().filter(|x| *x != '_').rev() {
             bits.push(ch == '1');
             dont_care.push(ch == 'x');
         }
-        BitString { bits, dont_care }
+        Self { bits, dont_care }
     }
 
-    pub fn from_octal(oct: &str) -> BitString {
+    pub fn from_octal(oct: &str) -> Self {
         let mut bits = SmallBitVec::new();
         let mut dont_care = SmallBitVec::new();
         for ch in oct.chars().filter(|x| *x != '_').rev() {
@@ -471,10 +471,10 @@ impl BitString {
                 }
             }
         }
-        BitString { bits, dont_care }
+        Self { bits, dont_care }
     }
 
-    pub fn from_hex(oct: &str) -> BitString {
+    pub fn from_hex(oct: &str) -> Self {
         let mut bits = SmallBitVec::new();
         let mut dont_care = SmallBitVec::new();
         for ch in oct.chars().filter(|x| *x != '_').rev() {
@@ -496,7 +496,7 @@ impl BitString {
                 }
             }
         }
-        BitString { bits, dont_care }
+        Self { bits, dont_care }
     }
 
     pub fn len(&self) -> usize {
@@ -547,7 +547,7 @@ impl BitString {
         Self { bits, dont_care }
     }
 
-    pub fn concat(&self, other: &BitString) -> Self {
+    pub fn concat(&self, other: &Self) -> Self {
         Self {
             bits: other.bits.iter().chain(self.bits.iter()).collect(),
             dont_care: other
@@ -558,7 +558,7 @@ impl BitString {
         }
     }
 
-    pub fn and(&self, other: &BitString) -> Self {
+    pub fn and(&self, other: &Self) -> Self {
         Self {
             bits: self
                 .bits
@@ -574,7 +574,7 @@ impl BitString {
                 .collect()
         }
     }
-    pub fn or(&self, other: &BitString) -> Self {
+    pub fn or(&self, other: &Self) -> Self {
         Self {
             bits: self
                 .bits
@@ -590,7 +590,7 @@ impl BitString {
                 .collect()
         }
     }
-    pub fn xor(&self, other: &BitString) -> Self {
+    pub fn xor(&self, other: &Self) -> Self {
         Self {
             bits: self
                 .bits
@@ -607,7 +607,7 @@ impl BitString {
         }
     }
 
-    pub fn equal(&self, other: &BitString) -> bool {
+    pub fn equal(&self, other: &Self) -> bool {
         self.bits
             .iter()
             .zip(
@@ -615,7 +615,7 @@ impl BitString {
                     .iter()
                     .zip(other.bits.iter().zip(other.dont_care.iter()))
             )
-            .all(|(lb, (ld, (rb, (rd))))| (ld || rd) || (lb == rb))
+            .all(|(lb, (ld, (rb, rd)))| (ld || rd) || (lb == rb))
     }
 
     pub fn not(&self) -> Self {
@@ -647,7 +647,7 @@ impl BitString {
             let mut shift = 0;
             for d in digits.iter().cloned() {
                 if d {
-                    res |= 1 << shift
+                    res |= 1 << shift;
                 }
                 shift += 1;
             }
@@ -656,14 +656,14 @@ impl BitString {
         result
     }
 
-    pub fn no_dc(&self) -> BitString {
+    pub fn no_dc(&self) -> Self {
         Self {
             bits: self.bits.clone(),
             dont_care: SmallBitVec::from_elem(self.len(), false)
         }
     }
 
-    pub fn append(&self, other: &BitString) -> Self {
+    pub fn append(&self, other: &Self) -> Self {
         Self {
             bits: self.bits.iter().chain(other.bits.iter()).collect(),
             dont_care: self

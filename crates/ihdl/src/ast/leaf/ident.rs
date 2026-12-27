@@ -21,14 +21,14 @@ pub struct Ident {
 }
 
 impl Ident {
-    pub fn new_from(location: Coordinate, name: impl AsRef<str>, hasher: &lasso::Rodeo) -> Ident {
-        Ident {
+    pub fn new_from(location: Coordinate, name: impl AsRef<str>, hasher: &lasso::Rodeo) -> Self {
+        Self {
             location,
             name: hasher.get(name).unwrap()
         }
     }
-    pub const fn new(location: Coordinate, name: StringId) -> Ident {
-        Ident { location, name }
+    pub const fn new(location: Coordinate, name: StringId) -> Self {
+        Self { location, name }
     }
 }
 

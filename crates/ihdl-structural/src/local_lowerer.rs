@@ -89,7 +89,7 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                     name: Ident { value: name, .. }
                 }
         } = stmt;
-        let (result, mut circ_deps) = self.project.resolve_module(Rc::clone(import_path));
+        let (result, circ_deps) = self.project.resolve_module(Rc::clone(import_path));
         match result {
             Ok(o) => {
                 // TODO: Handle duplicate import aliases
@@ -115,7 +115,7 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                         self.circ_deps.push(CircularDependency {
                             name: Rc::clone(import_path),
                             import_path: vec![coordinate.clone()]
-                        })
+                        });
                     }
                 }
             }
@@ -131,7 +131,7 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                 );
 
                 let mut order = 1;
-                while circ_dep.import_path.len() > 0 {
+                while !circ_dep.import_path.is_empty() {
                     let latest = circ_dep.import_path.pop().unwrap();
                     builder = builder.with_label(latest.note_addendum("Imported from here", order));
                     order += 1;
@@ -220,7 +220,7 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
     }
 
     fn get_attribute_number(&mut self, attr: &Attribute) -> Option<i32> {
-        if attr.args.len() == 0 {
+        if attr.args.is_empty() {
             None
         } else if attr.args.len() > 1 {
             get_error!(
@@ -329,7 +329,7 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
             size,
             location: loc,
             allow_multi_net: multinet
-        })
+        });
     }
 
     fn handle_signal(&mut self, ty: &SignalDeclaration) {
@@ -481,7 +481,7 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                             .eprint(&mut self.project.cache)
                             .unwrap();
                         // Let's swap the order here after reporting the error
-                        (down_to, from) = (from, down_to)
+                        (down_to, from) = (from, down_to);
                     };
                     let base_signal = self.handle_expression(&binop.left, Some(from + 1));
                     match base_signal {
@@ -536,7 +536,7 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                                 while a.len() < ts as usize {
                                     // We insert at the beginning because A is in the upper bits
                                     // here
-                                    a.insert(0, None)
+                                    a.insert(0, None);
                                 }
                                 Some(a)
                             }
@@ -555,7 +555,7 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                             Some(ts) => {
                                 while b.len() < ts as usize {
                                     // We insert at the beginning here
-                                    b.push(None)
+                                    b.push(None);
                                 }
                                 Some(b)
                             }
@@ -689,7 +689,7 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
     ) -> Vec<(Rc<str>, Vec<Option<LocalNetId>>, bool)> {
         let mut result = Vec::with_capacity(connections.len());
         let mut map: HashMap<Rc<str>, Coordinate> = HashMap::new();
-        for connection in connections.iter() {
+        for connection in connections {
             let Connection {
                 coordinate,
                 value:
@@ -879,7 +879,7 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                             n => error("Port '{name}' does not exist for {bpath}")
                         )
                             .eprint(&mut this.project.cache)
-                            .unwrap()
+                            .unwrap();
                     },
                     |this, name, (full, n, vec)| {
                         get_error!(
@@ -887,7 +887,7 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                             n => error("Port '{name}' is not a valid multi-net port on {bpath}")
                         )
                             .eprint(&mut this.project.cache)
-                            .unwrap()
+                            .unwrap();
                     },
                     |this, name, sz, (full, n, vec)| {
                         get_error!(
@@ -896,7 +896,7 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                             n => note("'{name}' is of length {} for {bpath}", port_map.get(name).map(|(_, s)| *s).unwrap_or(0))
                         )
                             .eprint(&mut this.project.cache)
-                            .unwrap()
+                            .unwrap();
                     },
                 ) {
                     for (pin, member) in signals.iter().enumerate() {
@@ -915,7 +915,7 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                                         bit: pin as u16,
                                     }
                                 }
-                            )
+                            );
                         }
                     }
                 }
@@ -957,7 +957,7 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                             n => error("Port '{name}' does not exist for {module}")
                         )
                         .eprint(&mut this.project.cache)
-                        .unwrap()
+                        .unwrap();
                     },
                     |this, name, (full, n, vec)| {
                         let (_, loc, _) = ports.get(name).unwrap();
@@ -967,7 +967,7 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                             loc => note("Port '{name}' is not defined with #[multinet]")
                         )
                         .eprint(&mut this.project.cache)
-                        .unwrap()
+                        .unwrap();
                     },
                     |this, name, sz, (full, n, vec)| {
                         let (sz2, loc, _) = ports.get(name).unwrap();
@@ -978,7 +978,7 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                             loc => note("Port '{name}' is defined here with size {sz2}")
                         )
                         .eprint(&mut this.project.cache)
-                        .unwrap()
+                        .unwrap();
                     }
                 ) {
                     // Someone is dumb of ass here
@@ -996,7 +996,7 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                                     port: Rc::clone(&port),
                                     bit: pin as u16
                                 }
-                            })
+                            });
                         }
                     }
                 }
@@ -1006,7 +1006,7 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
 
     fn build(mut self) -> (Rc<Module<C>>, Vec<CircularDependency>) {
         let tree = Rc::clone(&self.tree);
-        for stmt in tree.statements.iter() {
+        for stmt in &tree.statements {
             let Attributed {
                 original: stmt,
                 attrs
@@ -1014,22 +1014,22 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
             match stmt {
                 StructuralModuleStatement::Error => continue,
                 StructuralModuleStatement::ImportStatement(import_stmt) => {
-                    self.handle_import(import_stmt)
+                    self.handle_import(import_stmt);
                 }
                 StructuralModuleStatement::PortStatement(port_stmt) => {
-                    self.handle_port(port_stmt, &attrs)
+                    self.handle_port(port_stmt, attrs);
                 }
                 StructuralModuleStatement::SignalDeclaration(signal_stmt) => {
-                    self.handle_signal(signal_stmt)
+                    self.handle_signal(signal_stmt);
                 }
                 StructuralModuleStatement::SignalInitialization(infer_stmt) => {
-                    self.handle_inferred_signal(infer_stmt)
+                    self.handle_inferred_signal(infer_stmt);
                 }
                 StructuralModuleStatement::RoutingStatement(routing_stmt) => {
-                    self.handle_routing(routing_stmt)
+                    self.handle_routing(routing_stmt);
                 }
                 StructuralModuleStatement::EntityStatement(entity_stmt) => {
-                    self.handle_instantiation(entity_stmt)
+                    self.handle_instantiation(entity_stmt);
                 }
                 StructuralModuleStatement::Noop => continue
             }
@@ -1054,18 +1054,18 @@ impl<'a, C: BaseWorld> LocalLoweringContext<'a, C> {
                 (
                     Rc::clone(name),
                     ids.iter()
-                        .map(|id| *id)
+                        .copied()
                         .collect::<SmallVec<[LocalNetId; 2]>>()
                 )
             })
             .collect::<HashMap<Rc<str>, _>>();
 
         // Quickly validate our multinet ports
-        for port in ports.iter() {
+        for port in &ports {
             if port.allow_multi_net {
                 let connections = port_connections.get(&port.name).unwrap();
                 for i in 0..connections.len() {
-                    for member in local_nets[connections[i].0].iter() {
+                    for member in &local_nets[connections[i].0] {
                         match member {
                             LocalNetMember::Instance { name, port: p, bit } => {
                                 // Now we have to check if this

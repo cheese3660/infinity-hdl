@@ -49,6 +49,6 @@ impl AstNode for Direction {
     }
 
     fn build_node(self, builder: &mut TreeBuilder, _context: &Self::Context) {
-        builder.leaf(self.value)
+        builder.leaf(self.value);
     }
 }

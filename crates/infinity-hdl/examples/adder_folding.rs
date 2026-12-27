@@ -1,6 +1,6 @@
 ﻿use infinity_hdl::project::Project;
 
-const SOURCE: &'static str = r#"module Adder;
+const SOURCE: &str = r#"module Adder;
 #[left(0)]
 port in A: bit[7:0];
 #[left(-1)]

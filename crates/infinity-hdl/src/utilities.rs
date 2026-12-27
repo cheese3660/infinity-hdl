@@ -15,21 +15,21 @@ pub enum IndexSpec {
 
 impl IndexSpec {
     pub fn rank(specs: &[Self]) -> Option<usize> {
-        if matches!(specs.last(), Some(IndexSpec::RangeIndex(_, _))) {
+        if matches!(specs.last(), Some(Self::RangeIndex(_, _))) {
             return None;
         }
         Some(
             specs
                 .iter()
-                .filter(|x| matches!(x, IndexSpec::DirectIndex(_)))
+                .filter(|x| matches!(x, Self::DirectIndex(_)))
                 .count()
         )
     }
 
-    pub fn width(&self) -> IhdlNumber {
+    pub const fn width(&self) -> IhdlNumber {
         match self {
-            IndexSpec::DirectIndex(_) => 1,
-            IndexSpec::RangeIndex(t, d) => (t.value - d.value).abs() + 1
+            Self::DirectIndex(_) => 1,
+            Self::RangeIndex(t, d) => (t.value - d.value).abs() + 1
         }
     }
 
@@ -40,12 +40,12 @@ impl IndexSpec {
 
         for spec in specs {
             match spec {
-                IndexSpec::DirectIndex(i) => {
+                Self::DirectIndex(i) => {
                     result.push((offset + i.value * stride, i.coordinate.clone()));
                     offset = 0;
                     stride = 1;
                 }
-                IndexSpec::RangeIndex(from, to) => {
+                Self::RangeIndex(from, to) => {
                     offset += from.value * stride;
                     stride *= (to.value - from.value).signum();
                 }
@@ -59,13 +59,13 @@ impl TryFrom<&Expression> for IndexSpec {
     type Error = ();
     fn try_from(index: &Expression) -> Result<Self, Self::Error> {
         match index {
-            Expression::Primary(Primary::Number(n)) => Ok(IndexSpec::DirectIndex(n.clone())),
+            Expression::Primary(Primary::Number(n)) => Ok(Self::DirectIndex(n.clone())),
             Expression::Binary(bin) => match &bin.op {
                 BinaryOperation::Range => match (&bin.left, &bin.right) {
                     (
                         Expression::Primary(Primary::Number(from)),
                         Expression::Primary(Primary::Number(downto))
-                    ) => Ok(IndexSpec::RangeIndex(from.clone(), downto.clone())),
+                    ) => Ok(Self::RangeIndex(from.clone(), downto.clone())),
                     _ => Err(())
                 },
                 _ => Err(())
@@ -81,15 +81,15 @@ pub struct PortInformation {
 }
 
 impl PortInformation {
-    pub fn peg(width: u16) -> PortInformation {
-        PortInformation {
+    pub const fn peg(width: u16) -> Self {
+        Self {
             width,
             backdrive_capable: false
         }
     }
 
-    pub fn blotter(width: u16) -> PortInformation {
-        PortInformation {
+    pub const fn blotter(width: u16) -> Self {
+        Self {
             width,
             backdrive_capable: true
         }
@@ -107,10 +107,10 @@ pub enum CompileTimeValue {
 impl CompileTimeValue {
     pub fn expand(&self, location: &Coordinate) -> Expression {
         match self {
-            CompileTimeValue::None => Primary::NoConnect(().at(location)).into(),
-            CompileTimeValue::Number(n) => Primary::Number((*n).at(location)).into(),
-            CompileTimeValue::String(b) => Primary::String(b.clone().at(location)).into(),
-            CompileTimeValue::Range(a, b) => Expression::range(
+            Self::None => Primary::NoConnect(().at(location)).into(),
+            Self::Number(n) => Primary::Number((*n).at(location)).into(),
+            Self::String(b) => Primary::String(b.clone().at(location)).into(),
+            Self::Range(a, b) => Expression::range(
                 Primary::Number((*a).at(location)),
                 Primary::Number((*b).at(location))
             )
@@ -124,21 +124,21 @@ impl TryFrom<&Expression> for CompileTimeValue {
     type Error = ();
     fn try_from(expr: &Expression) -> Result<Self, Self::Error> {
         match expr {
-            Expression::Primary(Primary::Number(n)) => Ok(CompileTimeValue::Number(n.value)),
+            Expression::Primary(Primary::Number(n)) => Ok(Self::Number(n.value)),
             Expression::Primary(Primary::String(s)) => {
-                Ok(CompileTimeValue::String(s.value.clone()))
+                Ok(Self::String(s.value.clone()))
             }
-            Expression::Primary(Primary::NoConnect(_)) => Ok(CompileTimeValue::None),
+            Expression::Primary(Primary::NoConnect(_)) => Ok(Self::None),
             Expression::Binary(b) => match &b.op {
                 BinaryOperation::Range => {
                     if let (
-                        Ok(CompileTimeValue::Number(left)),
-                        Ok(CompileTimeValue::Number(right))
+                        Ok(Self::Number(left)),
+                        Ok(Self::Number(right))
                     ) = (
-                        CompileTimeValue::try_from(&b.left),
-                        CompileTimeValue::try_from(&b.right)
+                        Self::try_from(&b.left),
+                        Self::try_from(&b.right)
                     ) {
-                        Ok(CompileTimeValue::Range(left, right).into())
+                        Ok(Self::Range(left, right))
                     } else {
                         Err(())
                     }

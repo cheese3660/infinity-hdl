@@ -16,8 +16,8 @@ impl Default for Switch {
 }
 
 impl Switch {
-    pub fn new(on: bool) -> Switch {
-        Switch {
+    pub const fn new(on: bool) -> Self {
+        Self {
             on,
             color: Color24::INTERACTABLE_DEFAULT
         }
@@ -62,8 +62,8 @@ impl Default for PanelSwitch {
 }
 
 impl PanelSwitch {
-    pub fn new(on: bool) -> PanelSwitch {
-        PanelSwitch {
+    pub const fn new(on: bool) -> Self {
+        Self {
             on,
             color: Color24::INTERACTABLE_DEFAULT
         }
@@ -108,8 +108,8 @@ impl Default for Button {
 }
 
 impl Button {
-    pub fn new(pressed: bool) -> Button {
-        Button {
+    pub const fn new(pressed: bool) -> Self {
+        Self {
             pressed,
             color: Color24::INTERACTABLE_DEFAULT
         }
@@ -156,8 +156,8 @@ impl Default for PanelButton {
 }
 
 impl PanelButton {
-    pub fn new(pressed: bool, x_size: i32, z_size: i32) -> PanelButton {
-        PanelButton {
+    pub const fn new(pressed: bool, x_size: i32, z_size: i32) -> Self {
+        Self {
             pressed,
             color: Color24::INTERACTABLE_DEFAULT,
             x_size,

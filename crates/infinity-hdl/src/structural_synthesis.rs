@@ -151,12 +151,11 @@ impl<'a> ModuleGenerationContext<'a> {
     }
     pub fn get_entity(&mut self, prefix: impl Into<String>) -> Rc<str> {
         let into = prefix.into();
-        let index = self
+        let index = *self
             .next_entity
             .entry(Rc::from(into.as_str()))
             .and_modify(|x| *x += 1)
-            .or_insert(0)
-            .clone();
+            .or_insert(0);
         self.project
             .parser_state
             .intern(&format!("{into}__{index}"))
@@ -164,12 +163,11 @@ impl<'a> ModuleGenerationContext<'a> {
 
     pub fn get_signal(&mut self, prefix: impl Into<String>, len: u16) -> Rc<str> {
         let into = prefix.into();
-        let index = self
+        let index = *self
             .next_signal
             .entry(Rc::from(into.as_str()))
             .and_modify(|x| *x += 1)
-            .or_insert(0)
-            .clone();
+            .or_insert(0);
         let result = self
             .project
             .parser_state
@@ -192,13 +190,13 @@ impl<'a> ModuleGenerationContext<'a> {
     }
 
     pub fn set_rename(&mut self, name: Rc<str>, to: Expression) {
-        assert!(self.renames.len() > 0);
+        assert!(!self.renames.is_empty());
         // println!("Adding rename for {name} -- {}", to.render());
         let top = self.renames.len() - 1;
         self.renames[top].insert(Rc::clone(&name), to);
     }
 
-    pub fn get_actual_value(&self, mut signal: Rc<str>) -> Option<Expression> {
+    pub fn get_actual_value(&self, signal: Rc<str>) -> Option<Expression> {
         for i in (0..self.renames.len()).rev() {
             match self.renames[i].get(&signal) {
                 Some(result) => return Some(result.clone()),
@@ -222,7 +220,7 @@ impl<'a> ModuleGenerationContext<'a> {
             Expression::Primary(p) => match p {
                 Primary::Identifier(i) => match self.get_actual_value(i.value.clone()) {
                     Some(s) => self.expr_width(&s, target_width),
-                    None => self.lookup_signal(&i)
+                    None => self.lookup_signal(i)
                 },
                 Primary::Number(n) => target_width,
                 Primary::String(s) => Some(s.len() as u16),
@@ -275,12 +273,12 @@ impl<'a> ModuleGenerationContext<'a> {
             SignalDeclarationData::new(sig_name.at(loc), of_width(width))
                 .at(loc)
                 .into()
-        )
+        );
     }
 
     fn add_sig_init(&mut self, loc: &Coordinate, sig_name: Rc<str>, init: impl Into<Expression>) {
         self.statements
-            .push(SignalInitializationData::new(sig_name, init).at(loc).into())
+            .push(SignalInitializationData::new(sig_name, init).at(loc).into());
     }
 
     fn add_route(
@@ -290,7 +288,7 @@ impl<'a> ModuleGenerationContext<'a> {
         right: impl Into<Expression>
     ) {
         self.statements
-            .push(RoutingData::new(left, right).at(loc).into())
+            .push(RoutingData::new(left, right).at(loc).into());
     }
 
     fn id(&mut self, id: impl Into<String>, loc: &Coordinate) -> Ident {
@@ -397,7 +395,7 @@ impl<'a> ModuleGenerationContext<'a> {
         self.statements.push(Attributed {
             original: stmt.into(),
             attrs
-        })
+        });
     }
 
     fn buffer_driver(
@@ -416,9 +414,9 @@ impl<'a> ModuleGenerationContext<'a> {
             .project
             .generators()
             .buffer
-            .generate(width, &mut self.project);
+            .generate(width, self.project);
 
-        let template = self.import(&generated_buffer.path(), &input.location());
+        let template = self.import(generated_buffer.path(), &input.location());
         let mut conns: Vec<_> = driven_outs
             .into_iter()
             .map(|x| self.multiout_conn(x))
@@ -492,7 +490,7 @@ impl<'a> ModuleGenerationContext<'a> {
                     return no_connect(&s.coordinate);
                 }
                 for drive in driven_outs {
-                    self.add_route(&s.coordinate, drive, s.clone())
+                    self.add_route(&s.coordinate, drive, s.clone());
                 }
 
                 s.clone().into()
@@ -520,9 +518,9 @@ impl<'a> ModuleGenerationContext<'a> {
                     .project
                     .generators()
                     .not
-                    .generate(width, &mut self.project);
+                    .generate(width, self.project);
 
-                let template = self.import(&generated_not.path(), &in_loc);
+                let template = self.import(generated_not.path(), &in_loc);
 
                 let mut conns: Vec<_> = driven_outs
                     .into_iter()
@@ -544,9 +542,9 @@ impl<'a> ModuleGenerationContext<'a> {
                         .project
                         .generators()
                         .fast_buffer
-                        .generate(width, &mut self.project);
+                        .generate(width, self.project);
 
-                    let template = self.import(&generated_fast_buffer.path(), &in_loc);
+                    let template = self.import(generated_fast_buffer.path(), &in_loc);
                     let conns = [
                         self.in_conn(lowered_in),
                         self.out_conn(out_sig.clone().at(&in_loc))
@@ -579,7 +577,7 @@ impl<'a> ModuleGenerationContext<'a> {
         let out_sig = self.get_signal(&prefix, width);
         self.add_sig_decl(&loc, Rc::clone(&out_sig), width);
         let generated = computed_module(self, op_width, computed);
-        let template = self.import(&generated.path(), &loc);
+        let template = self.import(generated.path(), &loc);
         let mut conns: Vec<_> = driven_outs
             .into_iter()
             .map(|x| self.multiout_conn(x))
@@ -681,7 +679,7 @@ impl<'a> ModuleGenerationContext<'a> {
         let out_sig = self.get_signal(&prefix, width);
         self.add_sig_decl(&loc, Rc::clone(&out_sig), width);
         let generated = generated_module(self, op_width);
-        let template = self.import(&generated.path(), &loc);
+        let template = self.import(generated.path(), &loc);
         let mut conns: Vec<_> = driven_outs
             .into_iter()
             .map(|x| self.multiout_conn(x))
@@ -877,13 +875,13 @@ impl<'a> ModuleGenerationContext<'a> {
                             this.project
                                 .generators()
                                 .and
-                                .generate((width, 2), &mut this.project)
+                                .generate((width, 2), this.project)
                         },
                         |this, width, computed| {
                             this.project
                                 .generators()
                                 .computed_and
-                                .generate((width, computed), &mut this.project)
+                                .generate((width, computed), this.project)
                         }
                     )
                 } else {
@@ -911,7 +909,7 @@ impl<'a> ModuleGenerationContext<'a> {
                         .generate((width, (conns.len() - 1) as u16), self.project);
                     let template = self.import(generated_template.path(), &bin.coordinate);
                     for out in driven_outs {
-                        conns.push(self.out_conn(out))
+                        conns.push(self.out_conn(out));
                     }
                     self.add_entity(&bin.coordinate, format!("{prefix}_AND"), template, conns);
                     out_sig.at(&bin.coordinate).into()
@@ -929,13 +927,13 @@ impl<'a> ModuleGenerationContext<'a> {
                     this.project
                         .generators()
                         .or
-                        .generate(width, &mut this.project)
+                        .generate(width, this.project)
                 },
                 |this, width, computed| {
                     this.project
                         .generators()
                         .computed_or
-                        .generate((width, computed), &mut this.project)
+                        .generate((width, computed), this.project)
                 }
             ),
             BinaryOperation::Xor => self.lower_symmetric(
@@ -950,13 +948,13 @@ impl<'a> ModuleGenerationContext<'a> {
                     this.project
                         .generators()
                         .xor
-                        .generate(width, &mut this.project)
+                        .generate(width, this.project)
                 },
                 |this, width, computed| {
                     this.project
                         .generators()
                         .computed_xor
-                        .generate((width, computed), &mut this.project)
+                        .generate((width, computed), this.project)
                 }
             ),
             BinaryOperation::Equate => {
@@ -976,13 +974,13 @@ impl<'a> ModuleGenerationContext<'a> {
                         this.project
                             .generators()
                             .equate
-                            .generate(width, &mut this.project)
+                            .generate(width, this.project)
                     },
                     |this, width, computed| {
                         this.project
                             .generators()
                             .computed_equate
-                            .generate((width, computed), &mut this.project)
+                            .generate((width, computed), this.project)
                     }
                 )
             }
@@ -1003,13 +1001,13 @@ impl<'a> ModuleGenerationContext<'a> {
                         this.project
                             .generators()
                             .not_equate
-                            .generate(width, &mut this.project)
+                            .generate(width, this.project)
                     },
                     |this, width, computed| {
                         this.project
                             .generators()
                             .computed_not_equate
-                            .generate((width, computed), &mut this.project)
+                            .generate((width, computed), this.project)
                     }
                 )
             }
@@ -1094,8 +1092,8 @@ impl<'a> ModuleGenerationContext<'a> {
                         .project
                         .generators()
                         .driven_constant
-                        .generate((width, t.value.clone()), &mut self.project);
-                    let template = self.import(&generated_template.path(), &tern.coordinate);
+                        .generate((width, t.value.clone()), self.project);
+                    let template = self.import(generated_template.path(), &tern.coordinate);
                     let mut conns: Vec<_> = driven_outs
                         .into_iter()
                         .map(|x| self.multiout_conn(x))
@@ -1113,8 +1111,8 @@ impl<'a> ModuleGenerationContext<'a> {
                         .project
                         .generators()
                         .anti_driven_constant
-                        .generate((width, f.value.clone()), &mut self.project);
-                    let template = self.import(&generated_template.path(), &tern.coordinate);
+                        .generate((width, f.value.clone()), self.project);
+                    let template = self.import(generated_template.path(), &tern.coordinate);
                     self.add_entity(
                         &tern.coordinate,
                         format!("{prefix}_ADRV"),
@@ -1128,9 +1126,9 @@ impl<'a> ModuleGenerationContext<'a> {
                         .project
                         .generators()
                         .plexer
-                        .generate(width, &mut self.project);
+                        .generate(width, self.project);
 
-                    let template = self.import(&generated_template.path(), &tern.coordinate);
+                    let template = self.import(generated_template.path(), &tern.coordinate);
                     let conns = [
                         self.peg_conn("True", on_true),
                         self.peg_conn("False", on_false),
@@ -1147,8 +1145,8 @@ impl<'a> ModuleGenerationContext<'a> {
                         .project
                         .generators()
                         .driven_constant
-                        .generate((width, s.value), &mut self.project);
-                    let template = self.import(&generated_template.path(), &tern.coordinate);
+                        .generate((width, s.value), self.project);
+                    let template = self.import(generated_template.path(), &tern.coordinate);
                     let mut conns: Vec<_> = driven_outs
                         .into_iter()
                         .map(|x| self.multiout_conn(x))
@@ -1162,9 +1160,9 @@ impl<'a> ModuleGenerationContext<'a> {
                         .project
                         .generators()
                         .relay
-                        .generate(width, &mut self.project);
+                        .generate(width, self.project);
 
-                    let template = self.import(&generated_template.path(), &tern.coordinate);
+                    let template = self.import(generated_template.path(), &tern.coordinate);
                     let conns = [
                         self.a_conn(on_true),
                         self.b_conn(out_sig.clone().at(&tern.coordinate)),
@@ -1327,7 +1325,7 @@ pub fn synthesize_module(decl: &mut ModuleDeclaration, project: &mut Project) {
                     })
                     .collect::<HashMap<_, _>>();
                 let mut skip = false;
-                for (n, g) in generics.iter() {
+                for (n, g) in &generics {
                     if g.is_err() {
                         get_error!(
                             es.coordinate => "Improper generic parameter",
@@ -1354,7 +1352,7 @@ pub fn synthesize_module(decl: &mut ModuleDeclaration, project: &mut Project) {
                 let name = es.name.value.clone();
                 let loc = es.coordinate.clone();
                 for connection in &mut es.connections {
-                    let Some(info) = port_specs.get(&connection.name.value).clone() else {
+                    let Some(info) = port_specs.get(&connection.name.value) else {
                         get_error!(
                             loc => "Unknown port",
                             connection.name.coordinate => error("Unknown port '{}'", connection.name),
@@ -1478,7 +1476,7 @@ fn collect_register_information(
                     continue;
                 };
 
-                let prefix = context.intern(&format!("{}_{}", process.name, ri.name));
+                let prefix = context.intern(format!("{}_{}", process.name, ri.name));
                 let read_data =
                     context.get_signal(format!("{}_{}_R", process.name, ri.name), width);
                 context.add_sig_decl(&ri.coordinate, read_data.clone(), width);
@@ -1513,13 +1511,13 @@ fn collect_register_information(
                 collected_map.insert(ri.name.value.clone(), info);
             }
             UnconditionalProcessStatement::General(ps) => {
-                update_register_information_top_level(&stmt.attrs, ps, &mut collected_map)
+                update_register_information_top_level(&stmt.attrs, ps, &mut collected_map);
             }
         }
     }
     let mut result = HashMap::new();
     for (name, info) in collected_map {
-        let prefix = context.intern(&format!("{}_{}", process.name, &name));
+        let prefix = context.intern(format!("{}_{}", process.name, name));
         let needs_we = info.needs_write_enable;
         let we = if needs_we {
             let we = context.get_signal(format!("{}_{name}_E", process.name), 1);
@@ -1531,10 +1529,10 @@ fn collect_register_information(
 
         let generated = context.project.generators().register.generate(
             (info.width, info.initial_value, needs_we),
-            &mut context.project
+            context.project
         );
 
-        let template = context.import(&generated.path(), &info.location);
+        let template = context.import(generated.path(), &info.location);
         let mut conns = vec![
             context.in_conn(info.write_data.clone().at(&info.location)),
             context.out_conn(info.read_data.clone().at(&info.location)),
@@ -1588,7 +1586,7 @@ fn update_register_information_top_level(
                     if !info.partial {
                         x.needs_write_enable = false;
                     }
-                    x.write_location_count += info.count
+                    x.write_location_count += info.count;
                 });
             }
         }
@@ -1620,7 +1618,7 @@ impl Default for WriteInformation {
 }
 
 impl WriteInformation {
-    fn merge(&mut self, other: WriteInformation) {
+    const fn merge(&mut self, other: Self) {
         self.partial |= other.partial;
         self.count += other.count;
     }
@@ -1633,7 +1631,7 @@ fn common_keys(maps: &[HashMap<Rc<str>, WriteInformation>]) -> HashSet<Rc<str>> 
     first
         .keys()
         .filter(|k| rest.iter().all(|m| m.contains_key(*k)))
-        .map(|x| x.clone())
+        .cloned()
         .collect()
 }
 
@@ -1651,7 +1649,7 @@ fn collect_writes(
             collected
                 .entry(base)
                 .and_modify(|x| x.count += 1)
-                .or_insert(WriteInformation::default());
+                .or_default();
         }
         ProcessStatement::IfStatement(i) => {
             let mut branches = vec![
@@ -1663,7 +1661,7 @@ fn collect_writes(
             ];
 
             for (_, then) in &i.else_ifs {
-                branches.push(collect_block_writes(&then));
+                branches.push(collect_block_writes(then));
             }
 
             let common_keys = common_keys(&branches);
@@ -1671,7 +1669,7 @@ fn collect_writes(
             for branch in branches {
                 for (k, mut v) in branch {
                     if !common_keys.contains(&k) {
-                        v.partial = true
+                        v.partial = true;
                     }
                     collected.entry(k).and_modify(|x| x.merge(v)).or_insert(v);
                 }
@@ -1709,7 +1707,7 @@ fn collect_writes(
             if !skip_default {
                 let bit_count = cases
                     .iter()
-                    .map(|x| x.iter().map(|y| y.len()).max().unwrap_or(0))
+                    .map(|x| x.iter().map(BitString::len).max().unwrap_or(0))
                     .max()
                     .unwrap_or(0);
                 let report = DecoderReport::make_report(
@@ -1733,7 +1731,7 @@ fn collect_writes(
             for branch in branches {
                 for (k, mut v) in branch {
                     if !common_keys.contains(&k) {
-                        v.partial = true
+                        v.partial = true;
                     }
                     collected.entry(k).and_modify(|x| x.merge(v)).or_insert(v);
                 }
@@ -1797,8 +1795,8 @@ enum Merging {
 impl Merging {
     fn to_expr(&self, location: &Coordinate) -> Expression {
         match self {
-            Merging::String(s) => s.clone().at(location).into(),
-            Merging::Signal { s, low, high } => Expression::index(
+            Self::String(s) => s.clone().at(location).into(),
+            Self::Signal { s, low, high } => Expression::index(
                 s.clone().at(location),
                 Expression::range(*high, *low).at(location)
             )
@@ -1810,7 +1808,7 @@ impl Merging {
 
 impl Variable {
     fn create_output(&self, location: &Coordinate) -> Expression {
-        if self.values.len() == 0 {
+        if self.values.is_empty() {
             return no_connect(location);
         }
 
@@ -1952,7 +1950,7 @@ impl ProcessEnvironment<'_> {
         match &value {
             Expression::Primary(Primary::NoConnect(_)) => {
                 for i in 0..width {
-                    result.push(VariableValue::Constant(false))
+                    result.push(VariableValue::Constant(false));
                 }
             }
             Expression::Primary(Primary::String(bs)) => {
@@ -1966,7 +1964,7 @@ impl ProcessEnvironment<'_> {
             }
             Expression::Primary(Primary::Identifier(id)) => {
                 for i in 0..width {
-                    result.push(VariableValue::Concrete(id.value.clone(), i))
+                    result.push(VariableValue::Concrete(id.value.clone(), i));
                 }
             }
             // Very nicely handle range based expressions
@@ -1980,7 +1978,7 @@ impl ProcessEnvironment<'_> {
                     IndexSpec::RangeIndex(from, dt) => dt.value
                 } as u16;
                 for i in 0..width {
-                    result.push(VariableValue::Concrete(id.value.clone(), i + base))
+                    result.push(VariableValue::Concrete(id.value.clone(), i + base));
                 }
             }
             // Do we want to destructure concatenated expressions here at some point
@@ -1989,7 +1987,7 @@ impl ProcessEnvironment<'_> {
                 let sig_name = context.get_signal(format!("{}_{name}", self.prefix), width);
                 context.add_sig_init(at, sig_name.clone(), value.clone());
                 for i in 0..width {
-                    result.push(VariableValue::Concrete(sig_name.clone(), i))
+                    result.push(VariableValue::Concrete(sig_name.clone(), i));
                 }
             }
         }
@@ -2010,7 +2008,7 @@ impl ProcessEnvironment<'_> {
             last_update: at.clone(),
             width
         };
-        context.set_rename(name.clone(), var.create_output(&at));
+        context.set_rename(name.clone(), var.create_output(at));
         self.current_vars().insert(name, var);
     }
 
@@ -2059,7 +2057,7 @@ impl ProcessEnvironment<'_> {
             // We just update our current variable with it
             self.current_vars().insert(var.clone(), og);
         } else {
-            self.phi_updates().insert(var.clone(), og);
+            self.phi_updates().insert(var, og);
         }
     }
 
@@ -2076,7 +2074,7 @@ impl ProcessEnvironment<'_> {
             // We just update our current variable with it
             self.current_vars().insert(var.clone(), og);
         } else {
-            self.phi_updates().insert(var.clone(), og);
+            self.phi_updates().insert(var, og);
         }
     }
 
@@ -2117,7 +2115,7 @@ impl ProcessEnvironment<'_> {
                                 .generators()
                                 .driven_constant
                                 .generate((1, BitString::from_binary("1")), context.project);
-                            let template = context.import(&generated_template.path(), at);
+                            let template = context.import(generated_template.path(), at);
                             let conns = [
                                 context.in_conn(control.clone().at(at)),
                                 context.out_conn(resultant_sub_signal.clone().at(at))
@@ -2135,7 +2133,7 @@ impl ProcessEnvironment<'_> {
                                 .generators()
                                 .and
                                 .generate((1, 2), context.project);
-                            let template = context.import(&generated_template.path(), at);
+                            let template = context.import(generated_template.path(), at);
                             let conns = [
                                 context.a_conn(control.clone().at(at)),
                                 context.b_conn(Expression::index(sig.clone().at(at), *idx).at(at)),
@@ -2299,7 +2297,7 @@ fn synthesize_process_statement(
             let mut phis = vec![HashMap::new(); r#if.else_ifs.len() + 2];
             let mut writes = vec![Vec::new(); r#if.else_ifs.len() + 2];
             let mut conditions = Vec::with_capacity(r#if.else_ifs.len() + 1);
-            if collect_block_writes(&r#if.then).len() > 0 {
+            if !collect_block_writes(&r#if.then).is_empty() {
                 let sig = context.get_signal(format!("{}_WGATE", env.prefix), 1);
                 context.add_sig_decl(&r#if.then.coordinate, sig.clone(), 1);
                 activation_signals[0] = Some(sig);
@@ -2313,7 +2311,7 @@ fn synthesize_process_statement(
             );
             conditions.push(r#if.value.condition);
             for (i, (cond, then)) in r#if.value.else_ifs.into_iter().enumerate() {
-                if collect_block_writes(&then).len() > 0 {
+                if !collect_block_writes(&then).is_empty() {
                     let sig = context.get_signal(format!("{}_WGATE", env.prefix), 1);
                     context.add_sig_decl(&then.coordinate, sig.clone(), 1);
                     activation_signals[i + 1] = Some(sig);
@@ -2331,7 +2329,7 @@ fn synthesize_process_statement(
             // Let's make sure to synthesize the else if it does not exist
             if let Some(r#else) = r#if.value.els {
                 let idx = activation_signals.len() - 1;
-                if collect_block_writes(&r#else).len() > 0 {
+                if !collect_block_writes(&r#else).is_empty() {
                     let sig = context.get_signal(format!("{}_WGATE", env.prefix), 1);
                     context.add_sig_decl(&r#else.coordinate, sig.clone(), 1);
                     activation_signals[idx] = Some(sig);
@@ -2354,7 +2352,7 @@ fn synthesize_process_statement(
             let mut inverse_selection_signals: Vec<Rc<str>> = Vec::new();
             for (idx, cond) in conditions.into_iter().enumerate() {
                 let mut and: Option<Expression> = None;
-                for sel in inverse_selection_signals.iter() {
+                for sel in &inverse_selection_signals {
                     and = match and {
                         Some(x) => Some(
                             Expression::and(x, sel.clone().at(&cond.location()))
@@ -2388,7 +2386,7 @@ fn synthesize_process_statement(
                                 context.a_conn(control_sig.clone().at(&cond.location())),
                                 context.b_conn(activation.clone().at(&cond.location())),
                             ];
-                            for w in writes[idx].iter() {
+                            for w in &writes[idx] {
                                 sub_conns.push(context.out_conn(w.clone().at(&cond.location())));
                             }
                             if let Some(a) = &activation_signals[idx] {
@@ -2402,7 +2400,7 @@ fn synthesize_process_statement(
                             );
                         }
                         None => {
-                            for w in writes[idx].iter() {
+                            for w in &writes[idx] {
                                 driven_outs.push(Expression::from(w.clone().at(&cond.location())));
                             }
                             if let Some(a) = &activation_signals[idx] {
@@ -2450,7 +2448,7 @@ fn synthesize_process_statement(
                             context.a_conn(control_sig.clone().at(&r#if.coordinate)),
                             context.b_conn(activation.clone().at(&r#if.coordinate)),
                         ];
-                        for w in writes[idx].iter() {
+                        for w in &writes[idx] {
                             sub_conns.push(context.out_conn(w.clone().at(&r#if.coordinate)));
                         }
                         if let Some(a) = &activation_signals[idx] {
@@ -2464,7 +2462,7 @@ fn synthesize_process_statement(
                         );
                     }
                     None => {
-                        for w in writes[idx].iter() {
+                        for w in &writes[idx] {
                             driven_outs.push(Expression::from(w.clone().at(&r#if.coordinate)));
                         }
                         if let Some(a) = &activation_signals[idx] {
@@ -2534,7 +2532,7 @@ fn synthesize_process_statement(
             }
             let bit_count = cases
                 .iter()
-                .map(|x| x.iter().map(|y| y.len()).max().unwrap_or(0))
+                .map(|x| x.iter().map(BitString::len).max().unwrap_or(0))
                 .max()
                 .unwrap_or(0);
             let report = DecoderReport::make_report(
@@ -2555,7 +2553,7 @@ fn synthesize_process_statement(
             for (i, arm) in m.value.arms.into_iter().enumerate() {
                 // We need an activation signal if we are writing
                 // let needs_activation_signal = collect_block_writes(&arm.action).len() > 0;
-                let active = if collect_block_writes(&arm.action).len() > 0 {
+                let active = if !collect_block_writes(&arm.action).is_empty() {
                     let sig = context.get_signal(format!("{}_WGATE", env.prefix), 1);
                     context.add_sig_decl(&arm.coordinate, sig.clone(), 1);
                     Some(sig)
@@ -2645,11 +2643,11 @@ fn synthesize_process_statement(
             let mut conns = vec![context.peg_conn("Select", condition)];
             for (i, sig) in control_sigs.iter().enumerate() {
                 if has_default && i == control_sigs.len() - 1 {
-                    conns.push(context.blotter_conn("Default", sig.clone().at(&m.coordinate)))
+                    conns.push(context.blotter_conn("Default", sig.clone().at(&m.coordinate)));
                 } else {
                     conns.push(
                         context.blotter_conn(format!("Case{i}"), sig.clone().at(&m.coordinate))
-                    )
+                    );
                 }
             }
             for (i, writes) in writes.iter().enumerate().filter(|(_, x)| !x.is_empty()) {
@@ -2669,7 +2667,7 @@ fn synthesize_process_statement(
                             // context.out_conn(current.clone().at(&m.coordinate))
                         ];
                         for w in writes {
-                            sub_conns.push(context.multiout_conn(w.clone().at(&m.coordinate)))
+                            sub_conns.push(context.multiout_conn(w.clone().at(&m.coordinate)));
                         }
                         if let Some(a) = &activation_signals[i] {
                             sub_conns.push(context.multiout_conn(a.clone().at(&m.coordinate)));
@@ -2686,7 +2684,7 @@ fn synthesize_process_statement(
                             conns.push(
                                 context
                                     .blotter_conn(format!("Case{i}"), w.clone().at(&m.coordinate))
-                            )
+                            );
                         }
                         if let Some(a) = &activation_signals[i] {
                             conns.push(
@@ -2754,7 +2752,7 @@ fn synthesize_process_statement(
                             // context.out_conn(current.clone().at(&m.coordinate))
                         ];
                         for w in default_writes {
-                            sub_conns.push(context.multiout_conn(w.clone().at(&m.coordinate)))
+                            sub_conns.push(context.multiout_conn(w.at(&m.coordinate)));
                         }
                         if let Some(a) = &default_activation {
                             sub_conns.push(context.multiout_conn(a.clone().at(&m.coordinate)));
@@ -2768,7 +2766,7 @@ fn synthesize_process_statement(
                     }
                     None => {
                         for w in default_writes {
-                            conns.push(context.blotter_conn("Default", w.clone().at(&m.coordinate)))
+                            conns.push(context.blotter_conn("Default", w.at(&m.coordinate)));
                         }
                         if let Some(a) = &default_activation {
                             conns
@@ -2793,7 +2791,7 @@ fn synthesize_process_statement(
                                     .at(&m.coordinate)
                             ),
                             context.b_conn(s.clone().at(&m.coordinate)),
-                            context.out_conn(current.clone().at(&m.coordinate))
+                            context.out_conn(current.at(&m.coordinate))
                         ];
                         context.add_entity(
                             &m.coordinate,
@@ -2803,7 +2801,7 @@ fn synthesize_process_statement(
                         );
                     }
                     None => conns.push(
-                        context.blotter_conn(format!("Default"), current.clone().at(&m.coordinate))
+                        context.blotter_conn("Default", current.at(&m.coordinate))
                     )
                 }
             }
@@ -2862,7 +2860,7 @@ pub fn synthesize_process(process: Process, context: &mut ModuleGenerationContex
     // Let's first collect the registers
     let register_info = collect_register_information(&process, context);
     context.enter_scope();
-    for (k, v) in register_info.iter() {
+    for (k, v) in &register_info {
         context.set_rename(k.clone(), v.read_data.clone().at(&v.location).into());
     }
     let name = process.value.name;
@@ -2924,7 +2922,7 @@ pub fn synthesize_process(process: Process, context: &mut ModuleGenerationContex
                 let mut reg_writes = Vec::new();
                 synthesize_process_statement(attributed, &mut env, None, &mut reg_writes, context);
                 for rw in reg_writes {
-                    context.add(RoutingData::new(rw, BitString::from_binary("1")))
+                    context.add(RoutingData::new(rw, BitString::from_binary("1")));
                 }
             }
         }

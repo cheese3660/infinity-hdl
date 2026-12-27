@@ -61,8 +61,8 @@ impl<'alloc> BitString<'alloc> {
         let r = bin.as_ref();
         let bit_count = r.chars().filter(|&c| c != '_').count();
         let len = bit_count.div_ceil(usize::BITS as usize);
-        let mut bits = alloc.alloc_slice_fill_copy(len, 0usize);
-        let mut dont_care = alloc.alloc_slice_fill_copy(len, 0usize);
+        let bits = alloc.alloc_slice_fill_copy(len, 0usize);
+        let dont_care = alloc.alloc_slice_fill_copy(len, 0usize);
 
         let mut current_bits = 0usize;
         let mut current_dc = 0usize;
@@ -149,8 +149,8 @@ impl<'alloc> BitString<'alloc> {
         let bit_count = r.chars().filter(|&c| c != '_').count() * 3;
         let len = bit_count.div_ceil(usize::BITS as usize);
 
-        let mut bits = alloc.alloc_slice_fill_copy(len, 0usize);
-        let mut dont_care = alloc.alloc_slice_fill_copy(len, 0usize);
+        let bits = alloc.alloc_slice_fill_copy(len, 0usize);
+        let dont_care = alloc.alloc_slice_fill_copy(len, 0usize);
 
         let mut current_bits = 0usize;
         let mut current_dc = 0usize;
@@ -248,8 +248,8 @@ impl<'alloc> BitString<'alloc> {
         let r = hex.as_ref();
         let bit_count = r.chars().filter(|&c| c != '_').count() * 4;
         let len = bit_count.div_ceil(usize::BITS as usize);
-        let mut bits = alloc.alloc_slice_fill_copy(len, 0usize);
-        let mut dont_care = alloc.alloc_slice_fill_copy(len, 0usize);
+        let bits = alloc.alloc_slice_fill_copy(len, 0usize);
+        let dont_care = alloc.alloc_slice_fill_copy(len, 0usize);
 
         let mut current_bits = 0usize;
         let mut current_dc = 0usize;
@@ -452,8 +452,8 @@ impl<'alloc> BitString<'alloc> {
         }
         let bit_count = end - start;
         let len = bit_count.div_ceil(usize::BITS as usize);
-        let mut bits = alloc.alloc_slice_fill_copy(len, 0usize);
-        let mut dont_care = alloc.alloc_slice_fill_copy(len, 0usize);
+        let bits = alloc.alloc_slice_fill_copy(len, 0usize);
+        let dont_care = alloc.alloc_slice_fill_copy(len, 0usize);
 
         if bit_count == 0 {
             return BitString {
@@ -821,8 +821,8 @@ impl<'alloc> BitString<'alloc> {
         let len_bits = self.len + other.len;
         let len = len_bits.div_ceil(word_bits);
 
-        let mut bits = alloc.alloc_slice_fill_copy(len, 0usize);
-        let mut dont_care = alloc.alloc_slice_fill_copy(len, 0usize);
+        let bits = alloc.alloc_slice_fill_copy(len, 0usize);
+        let dont_care = alloc.alloc_slice_fill_copy(len, 0usize);
 
         // First copy over all the bits that are going to be the same
         // for i in 0..self.bits.len() {

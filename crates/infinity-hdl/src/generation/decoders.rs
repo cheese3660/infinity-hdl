@@ -110,7 +110,7 @@ impl DecoderReport {
                 let conflicting = Self::find_conflicting_bits(&cur, prior);
                 match conflicting {
                     Some(v) => {
-                        if v.len() == 0 {
+                        if v.is_empty() {
                             // We drop this
                             continue;
                         } else {
@@ -155,7 +155,7 @@ impl DecoderReport {
                 }
             }
             result_vec = next_vec;
-            if result_vec.len() == 0 {
+            if result_vec.is_empty() {
                 break;
             }
         }
@@ -167,7 +167,7 @@ impl DecoderReport {
         wanted_states: Vec<Vec<ihdl_common::BitString>>,
         parallel: bool,
         need_default: bool
-    ) -> DecoderReport {
+    ) -> Self {
         let mut wanted_flat_vector = Vec::new();
         let mut lengths = Vec::new();
 
@@ -183,13 +183,13 @@ impl DecoderReport {
                 lengths.push(state_length);
             }
         } else {
-            lengths = wanted_states.iter().map(|x| x.len()).collect();
+            lengths = wanted_states.iter().map(Vec::len).collect();
             wanted_flat_vector = wanted_states.into_iter().flatten().collect();
         }
 
         // We just want to make this assertion here even though if we don't go through the parallel
         // path it just makes sense
-        for v in wanted_flat_vector.iter() {
+        for v in &wanted_flat_vector {
             assert_eq!(v.len(), bit_count as usize);
         }
 
@@ -206,7 +206,7 @@ impl DecoderReport {
         };
 
         let mut iter = wanted_flat_vector.into_iter();
-        DecoderReport {
+        Self {
             true_codes: lengths
                 .iter()
                 .map(|&len| iter.by_ref().take(len).collect())
@@ -384,7 +384,7 @@ impl Generator for DecoderGenerator {
                         for subcase in subcases {
                             let sig_name =
                                 project.intern(format!("Case{case}_{subcase}_In").as_str());
-                            case_entity.add_connection(connection!(project; Out => (sig_name)))
+                            case_entity.add_connection(connection!(project; Out => (sig_name)));
                         }
                     }
                     module.add(case_entity);
@@ -397,7 +397,7 @@ impl Generator for DecoderGenerator {
                         for subcase in subcases {
                             let sig_name =
                                 project.intern(format!("Case{case}_{subcase}_In").as_str());
-                            case_entity.add_connection(connection!(project; Out => (sig_name)))
+                            case_entity.add_connection(connection!(project; Out => (sig_name)));
                         }
                     }
                     module.add(case_entity);

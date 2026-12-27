@@ -101,7 +101,7 @@ impl<'a, C: BaseWorld> ElaborationContext<'a, C> {
                 // So how do we want to approach this? do we first "add_module" on each child?
                 // I think so...
                 let mut instance_ports_map = HashMap::new();
-                for (child, (module2, generics2)) in structural.instantiations.iter() {
+                for (child, (module2, generics2)) in &structural.instantiations {
                     let mod2 = structural.imports.get(module2).unwrap();
                     instance_ports_map.insert(Rc::clone(child), self.add_module(mod2, generics2));
                 }
@@ -109,15 +109,15 @@ impl<'a, C: BaseWorld> ElaborationContext<'a, C> {
                 // Okay, so now here we create the 2 joining maps
                 let mut result_map = HashMap::new();
 
-                for x in structural.port_specs.iter() {
+                for x in &structural.port_specs {
                     result_map.insert(Rc::clone(&x.name), vec![None; x.size as usize]);
                 }
 
                 let mut join_map = HashMap::new();
 
-                for (instance, port_map) in instance_ports_map.iter() {
+                for (instance, port_map) in &instance_ports_map {
                     let mut empty_clone = HashMap::new();
-                    for (port, v) in port_map.iter() {
+                    for (port, v) in port_map {
                         empty_clone.insert(Rc::clone(port), vec![None::<GlobalNetId>; v.len()]);
                     }
                     join_map.insert(Rc::clone(instance), empty_clone);
@@ -127,13 +127,13 @@ impl<'a, C: BaseWorld> ElaborationContext<'a, C> {
                 let mut from_join_vec = Vec::new();
                 let mut to_join_vec = Vec::new();
 
-                for net in structural.local_nets.iter() {
+                for net in &structural.local_nets {
                     // Okay, we should be allocating a global member for this
                     // The only purpose of which really is to have an "ID" to merge everything
                     // into...
                     let global_id = GlobalNetId(self.netlist.len());
                     let mut global_net = HashSet::new();
-                    for v in net.iter() {
+                    for v in net {
                         match v {
                             LocalNetMember::Port { name, bit } => {
                                 // result_map[name][*bit as usize] = Some(global_id);
@@ -162,12 +162,12 @@ impl<'a, C: BaseWorld> ElaborationContext<'a, C> {
                             }
                         }
                     }
-                    self.netlist.push(global_net)
+                    self.netlist.push(global_net);
                 }
 
                 // Now we set up the vectors that we are atomically merging together
-                for (instance, ports) in instance_ports_map.iter() {
-                    for (port, nets) in ports.iter() {
+                for (instance, ports) in &instance_ports_map {
+                    for (port, nets) in ports {
                         let join = &join_map[instance][port];
                         from_join_vec.extend(join);
                         to_join_vec.extend(nets);
@@ -180,7 +180,7 @@ impl<'a, C: BaseWorld> ElaborationContext<'a, C> {
                     to_join_vec.as_slice(),
                     |to, from| to.extend(from.iter()),
                     |remap| {
-                        for (_, value) in result_map.iter_mut() {
+                        for value in result_map.values_mut() {
                             for id in value.iter_mut() {
                                 *id = id.map(|id| remap[id.0]);
                             }
@@ -398,7 +398,7 @@ pub fn elaborate<C: BaseWorld>(
     let mut top_ports = vec![];
     let mut bottom_ports = vec![];
 
-    for port in structural.port_specs.iter() {
+    for port in &structural.port_specs {
         match port.location {
             PortLocation::Auto => match port.direction {
                 PortDir::In => left_ports.push((port, i32::MAX)),

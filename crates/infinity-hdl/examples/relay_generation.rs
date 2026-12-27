@@ -5,7 +5,7 @@ use infinity_hdl::{
 };
 
 fn main() {
-    let mut generator_cache: GeneratorCache<RelayGenerator> = GeneratorCache::default();
+    let generator_cache: GeneratorCache<RelayGenerator> = GeneratorCache::default();
     let mut interner = Project::new();
 
     let result = generator_cache.generate(128, &mut interner);

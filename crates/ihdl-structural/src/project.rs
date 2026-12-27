@@ -66,7 +66,7 @@ impl<C: BaseWorld> Project<C> {
     }
 
     pub fn set_all_flags(&mut self, flags: &HashSet<String>) {
-        for f in flags.iter() {
+        for f in flags {
             self.config.enable(f);
         }
     }
@@ -142,7 +142,7 @@ impl<C: BaseWorld> Project<C> {
         let rc_path = self.parser_state.intern(path);
         // self.sources.push((rc_path, doc.to_owned()));
         self.cache.insert(rc_path, doc.to_string());
-        let res = parse_file(path, &doc, &mut self.parser_state);
+        let res = parse_file(path, doc, &mut self.parser_state);
         self.ingest_common(res)
     }
 

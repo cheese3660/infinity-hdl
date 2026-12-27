@@ -35,7 +35,7 @@ pub struct VectorRemap {
 // So to keep basically the same exact spot it'd go in the "6" position?
 
 impl VectorRemap {
-    pub fn remap_index(&self, index: IhdlNumber) -> IhdlNumber {
+    pub const fn remap_index(&self, index: IhdlNumber) -> IhdlNumber {
         let from_dist = index.abs_diff(self.orig_from);
         self.new_from - (from_dist as IhdlNumber)
     }
@@ -43,7 +43,7 @@ impl VectorRemap {
 
 // So once again it has a "normalization context" lmao
 pub struct VectorEnvironment<'a> {
-    pub parent: Option<&'a VectorEnvironment<'a>>,
+    pub parent: Option<&'a Self>,
     pub symbols: HashMap<Rc<str>, VectorRemap>
 }
 
@@ -54,7 +54,7 @@ impl VectorEnvironment<'_> {
                 Some(v) => v.get_symbol(sym),
                 None => None
             },
-            Some(v) => Some(v.clone())
+            Some(v) => Some(*v)
         }
     }
 
@@ -78,7 +78,7 @@ impl VectorEnvironment<'_> {
                             match index_spec {
                                 IndexSpec::DirectIndex(dir) => {
                                     bin.right =
-                                        remap.remap_index(dir.value).at(&dir.location()).into()
+                                        remap.remap_index(dir.value).at(&dir.location()).into();
                                 }
                                 IndexSpec::RangeIndex(from, to) => {
                                     bin.right = Expression::range(
@@ -86,7 +86,7 @@ impl VectorEnvironment<'_> {
                                         remap.remap_index(to.value).at(&to.location())
                                     )
                                     .at(&bin.right.location())
-                                    .into()
+                                    .into();
                                 }
                             }
                         }
@@ -111,7 +111,7 @@ impl VectorEnvironment<'_> {
                                     });
 
                                 if let Some(all_indices) = all_indices {
-                                    *expr = all_indices
+                                    *expr = all_indices;
                                 }
                             }
                             _ => {}
@@ -165,7 +165,7 @@ pub fn remap_ty(ty: &mut SynthType, vr: VectorRemap) {
                 (0 as IhdlNumber).at(&v.coordinate)
             )
             .at(&v.coordinate)
-            .into()
+            .into();
         }
         _ => {}
     }
@@ -247,7 +247,7 @@ pub fn vector_normalize_process(
                 env.normalize(&mut ri.init, project);
             }
             UnconditionalProcessStatement::General(stmt) => {
-                vector_normalize_process_statement(stmt, project, &mut env)
+                vector_normalize_process_statement(stmt, project, &mut env);
             }
         }
     }

@@ -61,13 +61,13 @@ impl From<Ident> for ParsedPrimary<'_> {
 }
 
 impl<'a> From<BString<'a>> for ParsedPrimary<'a> {
-    fn from(bstring: BString<'a>) -> ParsedPrimary<'a> {
+    fn from(bstring: BString<'a>) -> Self {
         ParsedPrimary::BitString(bstring)
     }
 }
 
 impl<'a> From<BitString<'a>> for ParsedPrimary<'a> {
-    fn from(bitstring: BitString<'a>) -> ParsedPrimary<'a> {
+    fn from(bitstring: BitString<'a>) -> Self {
         ParsedPrimary::BitString(bitstring.into())
     }
 }

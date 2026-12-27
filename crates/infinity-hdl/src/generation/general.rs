@@ -127,7 +127,7 @@ pub struct RelayGenerator;
 impl Generator for RelayGenerator {
     type Args = u16;
 
-    fn generate(&mut self, (width): Self::Args, project: &mut Project) -> GeneratedModule {
+    fn generate(&mut self, width: Self::Args, project: &mut Project) -> GeneratedModule {
         // We aren't generating "buffered" anymore, for buffering we already have the buffer
         // component!
         let name = project.intern(&format!("__Generated.General.Relay{width}",));
@@ -166,7 +166,7 @@ pub struct PlexerGenerator;
 // Basically the same as the relay except it has an off signal as well, and it is designed such
 // that both sides take the same amount of time
 impl Generator for PlexerGenerator {
-    type Args = (u16);
+    type Args = u16;
     fn generate(&mut self, width: Self::Args, project: &mut Project) -> GeneratedModule {
         let name = project.intern(&format!("__Generated.General.Plexer{width}",));
         let mut module = ModDecData::new(name);

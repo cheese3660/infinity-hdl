@@ -51,7 +51,7 @@ impl SIHDLExport {
     pub fn dump_all(&self) {
         for module in &self.modules {
             let name = module_path_to_path(&module.module_path).to_string();
-            println!("|======== BEGIN: {} ========|", name);
+            println!("|======== BEGIN: {name} ========|");
             println!("{}", module.render());
             println!("\n\n\n\n");
         }

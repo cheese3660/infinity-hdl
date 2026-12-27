@@ -21,16 +21,28 @@ edition = "2024"
 unsafe_op_in_unsafe_fn = "deny"
 
 [workspace.lints.clippy]
-perf = { level = "deny", priority = -1 }
+perf = { level = "warn", priority = -1 }
 
-allow_attributes_without_reason = "deny"
-use_self = "deny"
-branches_sharing_code = "warn"
-collapsible_else_if = "deny"
-incompatible_msrv = "forbid"
+# For mistakes
+collection_is_never_read = "warn"
+needless_pass_by_ref_mut = "warn"
+redundant_clone = "warn"
+allow_attributes_without_reason = "warn"
+dbg_macro = "warn"
+
+# Style
+use_self = "warn"
+missing_const_for_fn = "warn"
+semicolon_if_nothing_returned = "warn"
+explicit_iter_loop = "warn"
+uninlined_format_args = "warn"
+redundant_closure_for_method_calls = "warn"
+manual_let_else = "warn"
+
+# Noise
 needless_return = "allow"
-new_without_default = "warn"
-str_to_string = "warn"
+too_many_arguments = "allow"
+type_complexity = "allow"
 
 [profile.release]
 lto = true

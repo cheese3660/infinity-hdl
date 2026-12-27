@@ -1,7 +1,7 @@
 ﻿use ihdl_common::pretty::PrettyPrint;
 use infinity_hdl::project::Project;
 
-const SOURCE: &'static str = r#"
+const SOURCE: &str = r#"
 module VectorNorm;
 
 signal A: bit[0:3];
@@ -16,5 +16,5 @@ fn main() {
     project.array_explode_all();
     project.vector_normalize_all();
     let rendered = res.borrow().render();
-    println!("{}", rendered);
+    println!("{rendered}");
 }

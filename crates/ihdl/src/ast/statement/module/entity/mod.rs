@@ -41,7 +41,7 @@ impl AstNode for ParsedEntity<'_> {
             ": ",
             self.template.to_doc(alloc, context),
         ];
-        let with_generic = if self.generics.len() > 0 {
+        let with_generic = if !self.generics.is_empty() {
             let generics = alloc.intersperse(
                 self.generics.iter().map(|x| x.to_doc(alloc, context)),
                 docs![alloc, ",", alloc.line()]
@@ -77,16 +77,16 @@ impl AstNode for ParsedEntity<'_> {
         builder.begin("EntityStatement");
         self.name.build_node(builder, context);
         self.template.build_node(builder, context);
-        if self.generics.len() > 0 {
+        if !self.generics.is_empty() {
             builder.begin("Generics");
-            for generic in self.generics.iter() {
+            for generic in self.generics {
                 generic.build_node(builder, context);
             }
             builder.end_child();
         }
-        if self.connections.len() > 0 {
+        if !self.connections.is_empty() {
             builder.begin("Connections");
-            for connection in self.connections.iter() {
+            for connection in self.connections {
                 connection.build_node(builder, context);
             }
             builder.end_child();

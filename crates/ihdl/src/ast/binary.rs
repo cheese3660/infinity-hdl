@@ -70,39 +70,39 @@ pub enum ParsedBinaryOperation {
 impl ParsedBinaryOperation {
     pub const fn precedence(self) -> u16 {
         match self {
-            ParsedBinaryOperation::Index => INDEX_PRECEDENCE,
-            ParsedBinaryOperation::Range => RANGE_PRECEDENCE,
-            ParsedBinaryOperation::Concatenate => CONCATENATE_PRECEDENCE,
-            ParsedBinaryOperation::Equate => EQUATE_PRECEDENCE,
-            ParsedBinaryOperation::NotEquate => NOT_EQUATE_PRECEDENCE,
-            ParsedBinaryOperation::And => AND_PRECEDENCE,
-            ParsedBinaryOperation::Xor => XOR_PRECEDENCE,
-            ParsedBinaryOperation::Or => OR_PRECEDENCE,
-            ParsedBinaryOperation::Add => ADD_PRECEDENCE,
-            ParsedBinaryOperation::Subtract => SUBTRACT_PRECEDENCE,
-            ParsedBinaryOperation::Multiply => MULTIPLY_PRECEDENCE,
-            ParsedBinaryOperation::Divide => DIVIDE_PRECEDENCE,
-            ParsedBinaryOperation::Modulo => MODULO_PRECEDENCE,
-            ParsedBinaryOperation::Alias => ALIAS_PRECEDENCE
+            Self::Index => INDEX_PRECEDENCE,
+            Self::Range => RANGE_PRECEDENCE,
+            Self::Concatenate => CONCATENATE_PRECEDENCE,
+            Self::Equate => EQUATE_PRECEDENCE,
+            Self::NotEquate => NOT_EQUATE_PRECEDENCE,
+            Self::And => AND_PRECEDENCE,
+            Self::Xor => XOR_PRECEDENCE,
+            Self::Or => OR_PRECEDENCE,
+            Self::Add => ADD_PRECEDENCE,
+            Self::Subtract => SUBTRACT_PRECEDENCE,
+            Self::Multiply => MULTIPLY_PRECEDENCE,
+            Self::Divide => DIVIDE_PRECEDENCE,
+            Self::Modulo => MODULO_PRECEDENCE,
+            Self::Alias => ALIAS_PRECEDENCE
         }
     }
 
     pub const fn operator(self) -> &'static str {
         match self {
-            ParsedBinaryOperation::Index => "[]",
-            ParsedBinaryOperation::Concatenate => "..",
-            ParsedBinaryOperation::Alias => "||",
-            ParsedBinaryOperation::And => "and",
-            ParsedBinaryOperation::Or => "or",
-            ParsedBinaryOperation::Xor => "xor",
-            ParsedBinaryOperation::Equate => "==",
-            ParsedBinaryOperation::NotEquate => "!=",
-            ParsedBinaryOperation::Range => ":",
-            ParsedBinaryOperation::Add => "+",
-            ParsedBinaryOperation::Subtract => "-",
-            ParsedBinaryOperation::Multiply => "*",
-            ParsedBinaryOperation::Divide => "/",
-            ParsedBinaryOperation::Modulo => "%"
+            Self::Index => "[]",
+            Self::Concatenate => "..",
+            Self::Alias => "||",
+            Self::And => "and",
+            Self::Or => "or",
+            Self::Xor => "xor",
+            Self::Equate => "==",
+            Self::NotEquate => "!=",
+            Self::Range => ":",
+            Self::Add => "+",
+            Self::Subtract => "-",
+            Self::Multiply => "*",
+            Self::Divide => "/",
+            Self::Modulo => "%"
         }
     }
 }

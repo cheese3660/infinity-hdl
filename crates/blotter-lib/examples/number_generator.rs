@@ -8,7 +8,7 @@ use blotter_lib::components::cheese_util::utility::{BinaryTOBCDSize, BinaryToBCD
 use blotter_lib::components::circuitry::DLatch;
 use blotter_lib::PinType::{Input, Output};
 
-static SAVE_PATH: &'static str = "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Logic World\\saves\\Test World\\data.logicworld";
+static SAVE_PATH: &str = "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Logic World\\saves\\Test World\\data.logicworld";
 
 //noinspection RsTraitObligations
 fn main() {
@@ -47,7 +47,7 @@ fn main() {
         n >>= 1;
     }
 
-    let mut display_z = CheeseUtilWorld::CELL_OFFSET + CheeseUtilWorld::cell_edge_to_global(10);
+    let display_z = CheeseUtilWorld::CELL_OFFSET + CheeseUtilWorld::cell_edge_to_global(10);
     for n in 0..digits {
         let display_x = CheeseUtilWorld::cell_edge_to_global(n as i32) + CheeseUtilWorld::CELL_OFFSET;
         let pos = FixedVec3 {

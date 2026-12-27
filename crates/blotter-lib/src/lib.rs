@@ -31,7 +31,7 @@ pub enum PinType {
 #[derive(Default, Debug, Copy, Clone, Eq, PartialEq, Hash, Ord, PartialOrd)]
 pub struct ComponentHandle(pub i32);
 impl ComponentHandle {
-    pub const ROOT: ComponentHandle = ComponentHandle(0);
+    pub const ROOT: Self = Self(0);
 }
 
 impl Display for ComponentHandle {
@@ -60,12 +60,12 @@ impl Pin {
     }
 
     // Need a way to const create a pin
-    pub const fn create(ty: PinType, mut index: u16) -> Pin {
+    pub const fn create(ty: PinType, mut index: u16) -> Self {
         index &= 0x7FFF;
         if let Output = ty {
             index |= 0x8000;
         }
-        Pin(index)
+        Self(index)
     }
 
     pub fn get(self, vec: &SmallBitVec) -> bool {
@@ -95,7 +95,7 @@ pub struct Wire {
 }
 
 impl Wire {
-    pub(crate) fn transpose(self) -> Self {
+    pub(crate) const fn transpose(self) -> Self {
         Self {
             from_component: self.to_component,
             to_component: self.from_component,
@@ -146,7 +146,7 @@ macro_rules! assert_valid {
 impl<C: ComponentStore> World<C> {
     pub const CURRENT_VERSION: &'static str = "0.92.4";
 
-    pub fn new(ty: WorldType) -> World<C> {
+    pub fn new(ty: WorldType) -> Self {
         Self {
             ty,
             component_infos: Vec::new(),
@@ -304,14 +304,14 @@ impl<C: ComponentStore> World<C> {
         for (index, info) in self.component_infos.iter().enumerate() {
             let this = ComponentHandle(index as i32 + 1);
             for i in 0..info.num_inputs {
-                builder.register(this, Pin::create(Input, i))
+                builder.register(this, Pin::create(Input, i));
             }
             for i in 0..info.num_outputs {
-                builder.register(this, Pin::create(Output, i))
+                builder.register(this, Pin::create(Output, i));
             }
         }
 
-        for edge in self.edges.iter() {
+        for edge in &self.edges {
             // We have to handle 4 cases, one is where an edge is one way
             match (edge.from_pin.ty(), edge.to_pin.ty()) {
                 (Input, Input) => builder.link(false, *edge),
@@ -322,7 +322,7 @@ impl<C: ComponentStore> World<C> {
         }
 
         for (index, data) in self.store.iter() {
-            let this = ComponentHandle(index as i32 + 1);
+            let this = ComponentHandle(index + 1);
             for mut link in data.linked_inputs() {
                 let one_way = link.one_way().get();
                 let from = link.from().get();
@@ -342,18 +342,18 @@ impl<C: ComponentStore> World<C> {
         // Now lets do a best effort first state of the graph
         for (index, data) in self.store.iter() {
             let info = &self.component_infos[index as usize];
-            let this = ComponentHandle(index as i32 + 1);
+            let this = ComponentHandle(index + 1);
             if info.num_outputs > 0 {
                 let mut vec = SmallBitVec::new();
                 for i in (0..info.num_inputs).rev() {
                     let input_state = circuit_states.get(this, Pin::create(Input, i));
-                    vec.push(circuit_states.get_value(input_state))
+                    vec.push(circuit_states.get_value(input_state));
                 }
                 let out = data.initial_state(vec);
                 for i in 0..info.num_outputs {
                     let output_state = circuit_states.get(this, Pin::create(Output, i));
                     if out.get(i as usize).unwrap() {
-                        circuit_states.set(output_state)
+                        circuit_states.set(output_state);
                     }
                 }
             }
@@ -423,7 +423,7 @@ impl<C: ComponentStore> World<C> {
         }
 
         // Wire time
-        for edge in self.edges.iter() {
+        for edge in &self.edges {
             // Write the peg address
             result.write(if edge.from_pin.ty() == Input {
                 1u8
@@ -448,7 +448,7 @@ impl<C: ComponentStore> World<C> {
             result.write(circuit_states.states.len() as i32);
             let mut shift = 0;
             let mut cur: u8 = 0;
-            for state in circuit_states.states.iter() {
+            for state in &circuit_states.states {
                 if state {
                     cur |= 1 << shift;
                 }

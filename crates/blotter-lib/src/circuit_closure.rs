@@ -30,7 +30,7 @@ impl CircuitClosureBuilder {
             // PinAddress(link.to_component, link.to_pin));
             self.unidirectional
                 .entry(PinAddress(link.from_component, link.from_pin))
-                .or_insert(Vec::new())
+                .or_default()
                 .push(PinAddress(link.to_component, link.to_pin));
         } else {
             let start_state = self.states[&PinAddress(link.from_component, link.from_pin)];
@@ -38,7 +38,7 @@ impl CircuitClosureBuilder {
             if start_state != end_state {
                 // Here we collapse down the states, we'll compact them later when we actually build
                 // the closure
-                for (_, v) in self.states.iter_mut() {
+                for v in self.states.values_mut() {
                     if *v == end_state {
                         *v = start_state;
                     }
@@ -58,7 +58,7 @@ impl CircuitClosureBuilder {
 
             for key1 in self.unidirectional.keys() {
                 let source = self.states[key1];
-                for target in self.unidirectional[key1].iter() {
+                for target in &self.unidirectional[key1] {
                     if source == self.states[target] {
                         converging = true;
                         redundant_links.push((*key1, *target));
@@ -66,7 +66,7 @@ impl CircuitClosureBuilder {
                 }
             }
 
-            for (key, target) in redundant_links.iter() {
+            for (key, target) in &redundant_links {
                 self.unidirectional
                     .get_mut(key)
                     .unwrap()
@@ -88,7 +88,7 @@ impl CircuitClosureBuilder {
                     }
 
                     // Now we know key1 does not equal key2
-                    for target in self.unidirectional[key2].iter() {
+                    for target in &self.unidirectional[key2] {
                         // Now we need to do a comparison of this target to every other target in
                         // targets, to see if they drive the same state
                         let target_state = self.states[target];
@@ -97,14 +97,14 @@ impl CircuitClosureBuilder {
                 }
 
                 // So now we have a list of all targets that are solely being driven by this
-                for target in targets.iter() {
+                for target in &targets {
                     converging = true;
                     redundant_links.push((*key1, *target));
                 }
             }
 
             // And we clear out the redundant links here
-            for (key, target) in redundant_links.iter() {
+            for (key, target) in &redundant_links {
                 self.unidirectional
                     .get_mut(key)
                     .unwrap()
@@ -122,7 +122,7 @@ impl CircuitClosureBuilder {
         self.collapse_unidirectional();
 
         let mut unidirectional = HashMap::new();
-        let values = self.states.values().map(|x| *x).unique().sorted();
+        let values = self.states.values().copied().unique().sorted();
         let mut compact_map = HashMap::new();
         let mut delta = 0;
         let mut expected = 0;
@@ -138,9 +138,9 @@ impl CircuitClosureBuilder {
             .iter_mut()
             .map(|(_, v)| *v = compact_map[v])
             .count();
-        for (from, tos) in self.unidirectional.iter() {
+        for (from, tos) in &self.unidirectional {
             // We might need to close loops here if we actually cared
-            for to in tos.iter() {
+            for to in tos {
                 let (from_state, to_state) = (self.states[from], self.states[to]);
                 if from_state != to_state {
                     // Use a hashset here because I want to reduce the redundant links in the final
@@ -172,7 +172,7 @@ pub(crate) struct CircuitClosure {
 pub(crate) struct CircuitState(i32);
 
 impl CircuitState {
-    pub(crate) fn id(&self) -> i32 {
+    pub(crate) const fn id(&self) -> i32 {
         self.0
     }
 }
@@ -200,7 +200,7 @@ impl CircuitClosure {
         CircuitState(
             self.mappings
                 .get(&PinAddress(comp, pin))
-                .map(|x| *x)
+                .copied()
                 .unwrap()
         )
     }

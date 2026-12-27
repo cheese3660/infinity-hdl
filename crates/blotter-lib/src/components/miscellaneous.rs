@@ -26,8 +26,8 @@ impl CircuitBoard {
             z: Self::HALF_SCALE + (Self::SCALE * Fixed::from(z))
         }
     }
-    pub fn new(x: i32, z: i32) -> CircuitBoard {
-        CircuitBoard {
+    pub fn new(x: i32, z: i32) -> Self {
+        Self {
             x_size: x,
             z_size: z,
             ..Default::default()
@@ -37,7 +37,7 @@ impl CircuitBoard {
 
 impl Default for CircuitBoard {
     fn default() -> Self {
-        CircuitBoard {
+        Self {
             x_size: 1,
             z_size: 1,
             color: Color24::BOARD
@@ -256,8 +256,8 @@ pub struct Label {
 }
 
 impl Label {
-    pub fn new(str: impl Into<String>) -> Label {
-        Label {
+    pub fn new(str: impl Into<String>) -> Self {
+        Self {
             text: str.into(),
             color: Color24 {
                 r: 38,

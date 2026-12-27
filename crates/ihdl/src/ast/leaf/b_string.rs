@@ -21,7 +21,7 @@ pub struct BString<'a> {
 }
 
 impl<'a> BString<'a> {
-    pub const fn new(location: Coordinate, value: BitString<'a>) -> BString<'a> {
+    pub const fn new(location: Coordinate, value: BitString<'a>) -> Self {
         BString { location, value }
     }
 }

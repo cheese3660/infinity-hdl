@@ -22,7 +22,7 @@ fn main() {
         true
     );
 
-    let mut generator_cache: GeneratorCache<DecoderGenerator> = GeneratorCache::default();
+    let generator_cache: GeneratorCache<DecoderGenerator> = GeneratorCache::default();
     let mut interner = Project::new();
 
     let result = generator_cache.generate(report, &mut interner);

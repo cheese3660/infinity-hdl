@@ -18,7 +18,7 @@ impl CustomDataBuilder {
     pub(crate) fn build<T: ByteWriteable>(self) -> T {
         let mut result = ByteWriter::default();
         self.btree.into_iter().for_each(|(_, v)| {
-            result.write(v)
+            result.write(v);
         });
         result.build()
     }

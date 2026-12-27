@@ -419,7 +419,7 @@ where
     T: 'tokens
 {
     base_ty
-        .clone()
+        
         .then_ignore(just(TokenData::LBracket))
         .then(expr)
         .then_ignore(just(TokenData::RBracket))
@@ -529,7 +529,7 @@ where
                 .collect::<Vec<_>>()
                 .delimited_by(just(TokenData::LParen), just(TokenData::RParen))
                 .or_not()
-                .map(|x| x.unwrap_or_default())
+                .map(Option::unwrap_or_default)
         )
         .labelled("attribute")
         .map(|(name, args)| AttributeData { name, args })
@@ -842,7 +842,7 @@ where
             .at_least(1)
             .collect::<Vec<_>>()
             .then_ignore(just(TokenData::ThickArrow))
-            .then(block_parser(stmt.clone()))
+            .then(block_parser(stmt))
             .map(|(conditions, action)| MatchArmData { conditions, action })
     ))
     .labelled("match arm")
@@ -911,7 +911,7 @@ where
         )
         .then(
             just(TokenData::Else)
-                .ignore_then(block_parser(stmt.clone()))
+                .ignore_then(block_parser(stmt))
                 .labelled("else")
                 .or_not()
         )
@@ -1117,7 +1117,7 @@ pub fn parse_file(
             start: range.start,
             length: range.end - range.start
         },
-        value: res.unwrap_or_else(|x| TokenData::Error(x))
+        value: res.unwrap_or_else(TokenData::Error)
     });
 
     let stream = Input::map(Stream::from_iter(token_iter), eoi, |tok| {

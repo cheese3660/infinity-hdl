@@ -5,7 +5,7 @@ use infinity_hdl::{
 };
 
 fn main() {
-    let mut generator_cache: GeneratorCache<PlexerGenerator> = GeneratorCache::default();
+    let generator_cache: GeneratorCache<PlexerGenerator> = GeneratorCache::default();
     let mut interner = Project::new();
 
     let result = generator_cache.generate(4, &mut interner);

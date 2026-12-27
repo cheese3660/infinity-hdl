@@ -32,7 +32,7 @@ use itertools::Either;
 use std::{collections::HashMap, rc::Rc};
 
 pub struct Environment<'a> {
-    pub parent: Option<&'a Environment<'a>>,
+    pub parent: Option<&'a Self>,
     pub members: HashMap<Rc<str>, CompileTimeValue>
 }
 
@@ -53,7 +53,7 @@ impl<'a> Environment<'a> {
                 Primary::Identifier(i) => {
                     // We replace the expression with a new primary expression
                     if let Some(v) = self.get(i.as_ref()) {
-                        *expr = v.expand(&expr.location())
+                        *expr = v.expand(&expr.location());
                     }
                 }
                 _ => {
@@ -243,7 +243,7 @@ impl<'a> Environment<'a> {
                                 CompileTimeValue::Number(right)
                             ) = (left, right)
                             {
-                                *expr = CompileTimeValue::Number(left + right).expand(&b.coordinate)
+                                *expr = CompileTimeValue::Number(left + right).expand(&b.coordinate);
                             }
                         }
                         BinaryOperation::Subtract => {
@@ -252,7 +252,7 @@ impl<'a> Environment<'a> {
                                 CompileTimeValue::Number(right)
                             ) = (left, right)
                             {
-                                *expr = CompileTimeValue::Number(left - right).expand(&b.coordinate)
+                                *expr = CompileTimeValue::Number(left - right).expand(&b.coordinate);
                             }
                         }
                         BinaryOperation::Multiply => {
@@ -261,7 +261,7 @@ impl<'a> Environment<'a> {
                                 CompileTimeValue::Number(right)
                             ) = (left, right)
                             {
-                                *expr = CompileTimeValue::Number(left * right).expand(&b.coordinate)
+                                *expr = CompileTimeValue::Number(left * right).expand(&b.coordinate);
                             }
                         }
                         BinaryOperation::Divide => {
@@ -270,7 +270,7 @@ impl<'a> Environment<'a> {
                                 CompileTimeValue::Number(right)
                             ) = (left, right)
                             {
-                                *expr = CompileTimeValue::Number(left / right).expand(&b.coordinate)
+                                *expr = CompileTimeValue::Number(left / right).expand(&b.coordinate);
                             }
                         }
                         BinaryOperation::Modulo => {
@@ -279,7 +279,7 @@ impl<'a> Environment<'a> {
                                 CompileTimeValue::Number(right)
                             ) = (left, right)
                             {
-                                *expr = CompileTimeValue::Number(left % right).expand(&b.coordinate)
+                                *expr = CompileTimeValue::Number(left % right).expand(&b.coordinate);
                             }
                         }
                     }
@@ -299,10 +299,10 @@ impl<'a> Environment<'a> {
                     };
 
                     if v {
-                        *expr = t.on_true.clone()
+                        *expr = t.on_true.clone();
                     } else {
                         if let Some(on_false) = &t.on_false {
-                            *expr = on_false.clone()
+                            *expr = on_false.clone();
                         } else {
                             *expr = CompileTimeValue::None.expand(&t.coordinate);
                         }
@@ -332,10 +332,10 @@ pub fn constant_fold_module(module: &mut ModuleDeclaration, project: &mut Projec
             ModuleStatement::Error => continue,
             ModuleStatement::ImportStatement(_) => continue,
             ModuleStatement::PortStatement(ps) => {
-                constant_fold_synth_type(&mut ps.ty, &mut env, project)
+                constant_fold_synth_type(&mut ps.ty, &mut env, project);
             }
             ModuleStatement::SignalDeclaration(sd) => {
-                constant_fold_synth_type(&mut sd.ty, &mut env, project)
+                constant_fold_synth_type(&mut sd.ty, &mut env, project);
             }
             ModuleStatement::SignalInitialization(si) => env.simplify(&mut si.init, project),
             ModuleStatement::RoutingStatement(r) => {
@@ -359,10 +359,10 @@ pub fn constant_fold_module(module: &mut ModuleDeclaration, project: &mut Projec
                 }
             }
             ModuleStatement::EntityStatement(es) => {
-                for g in es.generics.iter_mut() {
+                for g in &mut es.generics {
                     env.simplify(&mut g.value.value, project);
                 }
-                for c in es.connections.iter_mut() {
+                for c in &mut es.connections {
                     env.simplify(&mut c.connection, project);
                 }
             }
@@ -380,7 +380,7 @@ pub fn constant_fold_attributes(
     project: &mut Project
 ) {
     for attribute in attributes {
-        for expr in attribute.args.iter_mut() {
+        for expr in &mut attribute.args {
             env.simplify(expr, project);
         }
     }
@@ -408,7 +408,7 @@ pub fn constant_fold_process(proc: &mut ProcessData, env: &mut Environment, proj
         members: HashMap::new()
     };
 
-    for stmt in proc.body.iter_mut() {
+    for stmt in &mut proc.body {
         constant_fold_attributes(&mut stmt.attrs, &mut child_env, project);
         match &mut stmt.original {
             UnconditionalProcessStatement::Routing(r) => {
@@ -419,10 +419,10 @@ pub fn constant_fold_process(proc: &mut ProcessData, env: &mut Environment, proj
                 constant_fold_synth_type(&mut rd.ty, &mut child_env, project);
             }
             UnconditionalProcessStatement::RegisterInitialization(ri) => {
-                child_env.simplify(&mut ri.init, project)
+                child_env.simplify(&mut ri.init, project);
             }
             UnconditionalProcessStatement::General(g) => {
-                constant_fold_general_statement(g, &mut child_env, project)
+                constant_fold_general_statement(g, &mut child_env, project);
             }
         }
     }
@@ -453,7 +453,7 @@ pub fn constant_fold_general_statement(
                 }
             }
 
-            *stmt = ProcessStatement::Empty
+            *stmt = ProcessStatement::Empty;
         }
         ProcessStatement::VariableAssignment(va) => {
             env.simplify(&mut va.left, project);
@@ -485,7 +485,7 @@ pub fn constant_fold_if(
 ) {
     env.simplify(&mut if_statement.condition, project);
     constant_fold_block(&mut if_statement.then, env, project);
-    for else_if in if_statement.else_ifs.iter_mut() {
+    for else_if in &mut if_statement.else_ifs {
         env.simplify(&mut else_if.0, project);
         constant_fold_block(&mut else_if.1, env, project);
     }
@@ -500,8 +500,8 @@ pub fn constant_fold_match(
     project: &mut Project
 ) {
     env.simplify(&mut match_statement.condition, project);
-    for arm in match_statement.arms.iter_mut() {
-        for cond in arm.conditions.iter_mut() {
+    for arm in &mut match_statement.arms {
+        for cond in &mut arm.conditions {
             env.simplify(cond, project);
         }
         constant_fold_block(&mut arm.action, env, project);
@@ -515,7 +515,7 @@ pub fn constant_fold_for(
 ) -> ProcessStatement {
     let mut new_body: Vec<AttributedProcessStatement> = Vec::new();
     env.simplify(&mut for_loop.range, project);
-    let rloc = for_loop.range.location().clone();
+    let rloc = for_loop.range.location();
     let Ok(v) = CompileTimeValue::try_from(&for_loop.range) else {
         get_error!(rloc => "Non compile time known range!", rloc => error("Value of this range is not knowable at compile time!")).eprint(&mut project.cache).unwrap();
         return ProcessStatement::Error;

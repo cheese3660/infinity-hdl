@@ -10,12 +10,12 @@ pub struct StandingDisplay
 }
 
 impl StandingDisplay {
-    pub fn new(inputs: u8) -> StandingDisplay
+    pub const fn new(inputs: u8) -> Self
     {
-        StandingDisplay { inputs, configuration_index: 0 }
+        Self { inputs, configuration_index: 0 }
     }
-    pub fn with_configuration(inputs: u8, configuration_index: i32) -> StandingDisplay {
-        StandingDisplay {
+    pub const fn with_configuration(inputs: u8, configuration_index: i32) -> Self {
+        Self {
             inputs,
             configuration_index
         }
@@ -54,9 +54,9 @@ pub struct PanelDisplay {
 }
 
 impl PanelDisplay {
-    pub fn new(inputs: u8, x_size: i32, z_size: i32) -> PanelDisplay
+    pub const fn new(inputs: u8, x_size: i32, z_size: i32) -> Self
     {
-        PanelDisplay {
+        Self {
             inputs,
             configuration_index: 0,
             x_size,
@@ -64,9 +64,9 @@ impl PanelDisplay {
         }
     }
 
-    pub fn with_configuration(inputs: u8, x_size: i32, z_size: i32, configuration_index: i32) -> PanelDisplay
+    pub const fn with_configuration(inputs: u8, x_size: i32, z_size: i32, configuration_index: i32) -> Self
     {
-        PanelDisplay {
+        Self {
             inputs,
             configuration_index,
             x_size,

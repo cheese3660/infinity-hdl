@@ -25,14 +25,14 @@ impl IhdlString {
         location: Coordinate,
         name: impl AsRef<str>,
         hasher: &lasso::Rodeo
-    ) -> IhdlString {
-        IhdlString {
+    ) -> Self {
+        Self {
             location,
             value: hasher.get(name).unwrap()
         }
     }
-    pub const fn new(location: Coordinate, value: StringId) -> IhdlString {
-        IhdlString { location, value }
+    pub const fn new(location: Coordinate, value: StringId) -> Self {
+        Self { location, value }
     }
 }
 

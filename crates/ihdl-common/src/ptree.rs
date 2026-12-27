@@ -78,7 +78,7 @@ impl<T: ToPTree + Clone + std::fmt::Debug> ToPTree for ModDecData<T> {
         self.module_path.build_node(builder);
         builder.end_child();
         builder.begin_child("Statements".to_string());
-        for v in self.statements.iter() {
+        for v in &self.statements {
             v.build_node(builder);
         }
         builder.end_child();
@@ -89,18 +89,18 @@ impl<T: ToPTree + Clone + std::fmt::Debug> ToPTree for ModDecData<T> {
 impl ToPTree for ModuleStatement {
     fn build_node(&self, builder: &mut TreeBuilder) {
         match self {
-            ModuleStatement::Error => {
+            Self::Error => {
                 builder.add_empty_child("Error".into());
             }
-            ModuleStatement::ImportStatement(i) => i.build_node(builder),
-            ModuleStatement::PortStatement(p) => p.build_node(builder),
-            ModuleStatement::SignalDeclaration(s) => s.build_node(builder),
-            ModuleStatement::SignalInitialization(s) => s.build_node(builder),
-            ModuleStatement::RoutingStatement(r) => r.build_node(builder),
-            ModuleStatement::ConstantStatement(c) => c.build_node(builder),
-            ModuleStatement::EntityStatement(e) => e.build_node(builder),
-            ModuleStatement::Process(p) => p.build_node(builder),
-            ModuleStatement::Noop => {
+            Self::ImportStatement(i) => i.build_node(builder),
+            Self::PortStatement(p) => p.build_node(builder),
+            Self::SignalDeclaration(s) => s.build_node(builder),
+            Self::SignalInitialization(s) => s.build_node(builder),
+            Self::RoutingStatement(r) => r.build_node(builder),
+            Self::ConstantStatement(c) => c.build_node(builder),
+            Self::EntityStatement(e) => e.build_node(builder),
+            Self::Process(p) => p.build_node(builder),
+            Self::Noop => {
                 builder.add_empty_child("Noop".into());
             }
         }
@@ -110,16 +110,16 @@ impl ToPTree for ModuleStatement {
 impl ToPTree for StructuralModuleStatement {
     fn build_node(&self, builder: &mut TreeBuilder) {
         match self {
-            StructuralModuleStatement::Error => {
+            Self::Error => {
                 builder.add_empty_child("Error".into());
             }
-            StructuralModuleStatement::ImportStatement(i) => i.build_node(builder),
-            StructuralModuleStatement::PortStatement(p) => p.build_node(builder),
-            StructuralModuleStatement::SignalDeclaration(s) => s.build_node(builder),
-            StructuralModuleStatement::SignalInitialization(s) => s.build_node(builder),
-            StructuralModuleStatement::RoutingStatement(r) => r.build_node(builder),
-            StructuralModuleStatement::EntityStatement(e) => e.build_node(builder),
-            StructuralModuleStatement::Noop => {
+            Self::ImportStatement(i) => i.build_node(builder),
+            Self::PortStatement(p) => p.build_node(builder),
+            Self::SignalDeclaration(s) => s.build_node(builder),
+            Self::SignalInitialization(s) => s.build_node(builder),
+            Self::RoutingStatement(r) => r.build_node(builder),
+            Self::EntityStatement(e) => e.build_node(builder),
+            Self::Noop => {
                 builder.add_empty_child("Noop".into());
             }
         }
@@ -155,9 +155,9 @@ impl ToPTree for PortDir {
 impl ToPTree for SynthType {
     fn build_node(&self, builder: &mut TreeBuilder) {
         match self {
-            SynthType::Base(base) => base.build_node(builder),
-            SynthType::Vector(v) => v.build_node(builder),
-            SynthType::Array(a) => a.build_node(builder)
+            Self::Base(base) => base.build_node(builder),
+            Self::Vector(v) => v.build_node(builder),
+            Self::Array(a) => a.build_node(builder)
         }
     }
 }
@@ -174,7 +174,7 @@ impl<T: ToPTree> ToPTree for ArrayTypeData<T> {
 impl ToPTree for BaseSynthTy {
     fn build_node(&self, builder: &mut TreeBuilder) {
         match self {
-            BaseSynthTy::Bit => builder.add_empty_child("BitType".to_string())
+            Self::Bit => builder.add_empty_child("BitType".to_string())
         };
     }
 }
@@ -191,11 +191,11 @@ impl<T: ToPTree> ToPTree for VectorTypeData<T> {
 impl ToPTree for Expression {
     fn build_node(&self, builder: &mut TreeBuilder) {
         match self {
-            Expression::Primary(p) => p.build_node(builder),
-            Expression::Unary(u) => u.build_node(builder),
-            Expression::Binary(b) => b.build_node(builder),
-            Expression::Ternary(t) => t.build_node(builder),
-            Expression::Cast(c) => c.build_node(builder)
+            Self::Primary(p) => p.build_node(builder),
+            Self::Unary(u) => u.build_node(builder),
+            Self::Binary(b) => b.build_node(builder),
+            Self::Ternary(t) => t.build_node(builder),
+            Self::Cast(c) => c.build_node(builder)
         }
     }
 }
@@ -203,10 +203,10 @@ impl ToPTree for Expression {
 impl ToPTree for Primary {
     fn build_node(&self, builder: &mut TreeBuilder) {
         match self {
-            Primary::Identifier(i) => i.build_node(builder),
-            Primary::Number(n) => n.build_node(builder),
-            Primary::String(s) => s.build_node(builder),
-            Primary::NoConnect(nc) => {
+            Self::Identifier(i) => i.build_node(builder),
+            Self::Number(n) => n.build_node(builder),
+            Self::String(s) => s.build_node(builder),
+            Self::NoConnect(nc) => {
                 builder.add_empty_child("no-connect".to_string());
             }
         }
@@ -221,13 +221,13 @@ impl ToPTree for IhdlNumber {
 
 impl ToPTree for Rc<str> {
     fn build_node(&self, builder: &mut TreeBuilder) {
-        builder.add_empty_child(format!("{}", self));
+        builder.add_empty_child(format!("{self}"));
     }
 }
 
 impl ToPTree for BitString {
     fn build_node(&self, builder: &mut TreeBuilder) {
-        builder.add_empty_child(format!("{}", self));
+        builder.add_empty_child(format!("{self}"));
     }
 }
 
@@ -294,9 +294,9 @@ impl ToPTree for CastData {
 impl ToPTree for GeneralType {
     fn build_node(&self, builder: &mut TreeBuilder) {
         match self {
-            GeneralType::Base(b) => b.build_node(builder),
-            GeneralType::Vector(v) => v.build_node(builder),
-            GeneralType::Array(a) => a.build_node(builder)
+            Self::Base(b) => b.build_node(builder),
+            Self::Vector(v) => v.build_node(builder),
+            Self::Array(a) => a.build_node(builder)
         }
     }
 }
@@ -304,13 +304,13 @@ impl ToPTree for GeneralType {
 impl ToPTree for BaseTy {
     fn build_node(&self, builder: &mut TreeBuilder) {
         match self {
-            BaseTy::Number => {
+            Self::Number => {
                 builder.add_empty_child("NumberType".to_string());
             }
-            BaseTy::Range => {
+            Self::Range => {
                 builder.add_empty_child("RangeType".to_string());
             }
-            BaseTy::Synth(s) => s.build_node(builder)
+            Self::Synth(s) => s.build_node(builder)
         }
     }
 }
@@ -355,16 +355,16 @@ impl ToPTree for EntityStatementData {
         builder.begin_child("EntityStatement".to_string());
         self.name.build_node(builder);
         self.template.build_node(builder);
-        if self.generics.len() > 0 {
+        if !self.generics.is_empty() {
             builder.begin_child("Generics".to_string());
-            for generic in self.generics.iter() {
+            for generic in &self.generics {
                 generic.build_node(builder);
             }
             builder.end_child();
         }
-        if self.connections.len() > 0 {
+        if !self.connections.is_empty() {
             builder.begin_child("Connections".to_string());
-            for connection in self.connections.iter() {
+            for connection in &self.connections {
                 connection.build_node(builder);
             }
             builder.end_child();
@@ -407,9 +407,9 @@ impl ToPTree for ProcessData {
             sens.build_node(builder);
             builder.end_child();
         }
-        if self.body.len() > 0 {
+        if !self.body.is_empty() {
             builder.begin_child("Body".to_string());
-            for stmt in self.body.iter() {
+            for stmt in &self.body {
                 stmt.build_node(builder);
             }
             builder.end_child();
@@ -421,10 +421,10 @@ impl ToPTree for ProcessData {
 impl ToPTree for UnconditionalProcessStatement {
     fn build_node(&self, builder: &mut TreeBuilder) {
         match self {
-            UnconditionalProcessStatement::Routing(r) => r.build_node(builder),
-            UnconditionalProcessStatement::RegisterDeclaration(r) => r.build_node(builder),
-            UnconditionalProcessStatement::RegisterInitialization(r) => r.build_node(builder),
-            UnconditionalProcessStatement::General(g) => g.build_node(builder)
+            Self::Routing(r) => r.build_node(builder),
+            Self::RegisterDeclaration(r) => r.build_node(builder),
+            Self::RegisterInitialization(r) => r.build_node(builder),
+            Self::General(g) => g.build_node(builder)
         }
     }
 }
@@ -450,23 +450,23 @@ impl ToPTree for RegisterInitializationData {
 impl ToPTree for ProcessStatement {
     fn build_node(&self, builder: &mut TreeBuilder) {
         match self {
-            ProcessStatement::Error => {
+            Self::Error => {
                 builder.add_empty_child("Error".to_string());
             }
-            ProcessStatement::VariableDeclaration(v) => v.build_node(builder),
-            ProcessStatement::VariableInitialization(v) => v.build_node(builder),
-            ProcessStatement::ConstantStatement(c) => c.build_node(builder),
-            ProcessStatement::VariableAssignment(v) => v.build_node(builder),
-            ProcessStatement::RegisterAssignment(r) => r.build_node(builder),
-            ProcessStatement::IfStatement(i) => i.build_node(builder),
-            ProcessStatement::MatchStatement(m) => m.build_node(builder),
-            ProcessStatement::ForLoop(f) => f.build_node(builder),
-            ProcessStatement::Block(b) => {
+            Self::VariableDeclaration(v) => v.build_node(builder),
+            Self::VariableInitialization(v) => v.build_node(builder),
+            Self::ConstantStatement(c) => c.build_node(builder),
+            Self::VariableAssignment(v) => v.build_node(builder),
+            Self::RegisterAssignment(r) => r.build_node(builder),
+            Self::IfStatement(i) => i.build_node(builder),
+            Self::MatchStatement(m) => m.build_node(builder),
+            Self::ForLoop(f) => f.build_node(builder),
+            Self::Block(b) => {
                 builder.begin_child("Block".to_string());
                 b.build_node(builder);
                 builder.end_child();
             }
-            ProcessStatement::Empty => {
+            Self::Empty => {
                 builder.add_empty_child("Noop".to_string());
             }
         }
@@ -516,7 +516,7 @@ impl ToPTree for IfStatementData {
         builder.begin_child("Then".to_string());
         self.then.build_node(builder);
         builder.end_child();
-        for (cond, body) in self.else_ifs.iter() {
+        for (cond, body) in &self.else_ifs {
             builder.begin_child("ElseIf".to_string());
             cond.build_node(builder);
             builder.begin_child("Then".to_string());
@@ -547,7 +547,7 @@ impl ToPTree for MatchStatementData {
         builder.begin_child("Match".to_string());
         self.condition.build_node(builder);
         builder.begin_child("Arms".to_string());
-        for arm in self.arms.iter() {
+        for arm in &self.arms {
             arm.build_node(builder);
         }
         builder.end_child();
@@ -556,10 +556,10 @@ impl ToPTree for MatchStatementData {
 }
 impl ToPTree for MatchArmData {
     fn build_node(&self, builder: &mut TreeBuilder) {
-        if self.conditions.len() > 0 {
+        if !self.conditions.is_empty() {
             builder.begin_child("Case".to_string());
             builder.begin_child("Conditions".to_string());
-            for child in self.conditions.iter() {
+            for child in &self.conditions {
                 child.build_node(builder);
             }
             builder.end_child();
@@ -585,16 +585,16 @@ impl ToPTree for ForLoopData {
 
 impl<T: ToPTree + Clone + std::fmt::Debug> ToPTree for Attributed<T> {
     fn build_node(&self, builder: &mut TreeBuilder) {
-        if self.attrs.len() > 0 {
+        if !self.attrs.is_empty() {
             builder.begin_child("Attributed".to_string());
             builder.begin_child("Attributes".to_string());
-            for attr in self.attrs.iter() {
+            for attr in &self.attrs {
                 attr.build_node(builder);
             }
             builder.end_child();
         }
         self.original.build_node(builder);
-        if self.attrs.len() > 0 {
+        if !self.attrs.is_empty() {
             builder.end_child();
         }
     }
@@ -604,7 +604,7 @@ impl ToPTree for AttributeData {
     fn build_node(&self, builder: &mut TreeBuilder) {
         builder.begin_child("Attribute".to_string());
         self.name.build_node(builder);
-        for arg in self.args.iter() {
+        for arg in &self.args {
             arg.build_node(builder);
         }
     }

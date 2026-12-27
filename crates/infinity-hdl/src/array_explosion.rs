@@ -36,7 +36,7 @@ use std::{collections::HashMap, rc::Rc};
 
 // This is just going to be an array of symbols and their known array dimensions.
 pub struct ArrayEnvironment<'a> {
-    pub parent: Option<&'a ArrayEnvironment<'a>>,
+    pub parent: Option<&'a Self>,
     // Outside in for index order on the vec btw
     pub symbols: HashMap<Rc<str>, SmallVec<[u16; 4]>> /* Optimize for the common case of a
                                                        * small amount of dimensions, only allow
@@ -270,7 +270,7 @@ impl ArrayEnvironment<'_> {
                 let orig = self.validate_array_arity(&un.expr, project);
                 match orig {
                     Some(v) => {
-                        if v.len() > 0 {
+                        if !v.is_empty() {
                             let orig_loc = un.expr.location();
                             get_error!(un.coordinate => "Attempting unary operation on array!", orig_loc => error("This has array arity {}", arity_to_string(v.as_ref()))).eprint(&mut project.cache).unwrap();
                             None
@@ -295,7 +295,7 @@ impl ArrayEnvironment<'_> {
                 match &bin.op {
                     BinaryOperation::Index => match &bin.right {
                         Expression::Primary(Primary::Number(num)) => {
-                            if left_arity.len() == 0 {
+                            if left_arity.is_empty() {
                                 return Some(left_arity);
                             }
                             if num.value < 0 || num.value >= (left_arity[0] as IhdlNumber) {
@@ -306,7 +306,7 @@ impl ArrayEnvironment<'_> {
                         }
                         Expression::Binary(bin2) => match &bin2.op {
                             BinaryOperation::Range => {
-                                if left_arity.len() == 0 {
+                                if left_arity.is_empty() {
                                     return Some(left_arity);
                                 }
                                 let (
@@ -331,9 +331,9 @@ impl ArrayEnvironment<'_> {
                                     return None;
                                 }
 
-                                let mut cloned = left_arity.clone();
-                                cloned[0] = ((from.value - downto.value).abs() + 1) as u16;
-                                Some(cloned)
+                                let mut arity = left_arity;
+                                arity[0] = ((from.value - downto.value).abs() + 1) as u16;
+                                Some(arity)
                             }
                             _ => {
                                 get_error!(
@@ -361,7 +361,7 @@ impl ArrayEnvironment<'_> {
                     }
                     _ => {
                         // We assert the 2 arities are equal here
-                        if left_arity.len() > 0 || right_arity.len() > 0 {
+                        if !left_arity.is_empty() || !right_arity.is_empty() {
                             get_error!(bin.coordinate => "Attempting binary operation (other than equality/inequality) between 2 arrays", left_loc => error("This has array arity: {}", arity_to_string(left_arity.as_ref())), right_loc => error("This has array arity: {}", arity_to_string(right_arity.as_ref()))).eprint(&mut project.cache).unwrap();
                             None
                         } else {
@@ -376,19 +376,19 @@ impl ArrayEnvironment<'_> {
                     return None;
                 }
                 let true_arity = true_arity.unwrap();
-                if true_arity.len() > 0 {
+                if !true_arity.is_empty() {
                     let true_loc = tern.on_true.location();
                     get_error!(tern.coordinate => "Attempting to do a ternary operation over arrays", true_loc => error("This has array arity: {}", arity_to_string(true_arity.as_ref()))).eprint(&mut project.cache).unwrap();
                     return None;
                 };
                 match &tern.on_false {
                     Some(on_false) => {
-                        let false_arity = self.validate_array_arity(&on_false, project);
+                        let false_arity = self.validate_array_arity(on_false, project);
                         if false_arity.is_none() {
                             return None;
                         }
                         let false_arity = false_arity.unwrap();
-                        if false_arity.len() > 0 {
+                        if !false_arity.is_empty() {
                             let false_loc = on_false.location();
                             get_error!(tern.coordinate => "Attempting to do a ternary operation over arrays", false_loc => error("This has array arity: {}", arity_to_string(false_arity.as_ref()))).eprint(&mut project.cache).unwrap();
                             None
@@ -491,14 +491,14 @@ impl ArrayEnvironment<'_> {
     }
     fn dive_expr(&self, expr: &Expression, project: &mut Project) -> Option<IteratorOrTemplate> {
         match expr {
-            Expression::Primary(Primary::Identifier(i)) => match self.get_sym_dimensions(i) {
-                Some(dims) => Some(IteratorOrTemplate::Iterator {
-                    name: Rc::clone(&i.value),
-                    dimensions: vec![],
-                    remaining_dims: dims.len()
-                }),
-                None => None
-            },
+            Expression::Primary(Primary::Identifier(i)) => {
+                self.get_sym_dimensions(i)
+                    .map(|dims| IteratorOrTemplate::Iterator {
+                        name: Rc::clone(&i.value),
+                        dimensions: vec![],
+                        remaining_dims: dims.len()
+                    })
+            }
             Expression::Binary(bin) => match &bin.op {
                 BinaryOperation::Index => {
                     let left_dive = self.dive_expr(&bin.left, project)?;
@@ -654,7 +654,7 @@ fn cartesian_product(
             buf.push('_');
         }
         buf.push_str(&idx.to_string());
-        cartesian_product(&dim_indices, depth + 1, buf, out, project);
+        cartesian_product(dim_indices, depth + 1, buf, out, project);
         buf.truncate(saved_len);
     }
 }
@@ -749,7 +749,7 @@ pub fn explode_module_statement(
         ModuleStatement::SignalDeclaration(sd) => {
             let arity = ty_arity(&sd.ty, project);
             if arity.is_empty() {
-                result.push(original.clone())
+                result.push(original.clone());
             } else {
                 env.symbols.insert(Rc::clone(&sd.name.value), arity.clone());
                 let names = explode_definition_names(&sd.name.value, &arity, project);
@@ -759,7 +759,7 @@ pub fn explode_module_statement(
                         SignalDeclarationData::new(name.at(&sd.name.coordinate), base.clone())
                             .at(&sd.coordinate)
                             .into()
-                    )
+                    );
                 }
             }
         }
@@ -785,7 +785,7 @@ pub fn explode_module_statement(
                                         )
                                         .at(&si.coordinate)
                                         .into()
-                                    )
+                                    );
                                 }
                             }
                             None => { /* We drop this here */ }
@@ -814,7 +814,7 @@ pub fn explode_module_statement(
                             for (left, right) in left_explode.zip(right_explode) {
                                 result.push(
                                     RoutingData::new(left, right).at(&route.coordinate).into()
-                                )
+                                );
                             }
                         }
                     }
@@ -832,7 +832,7 @@ pub fn explode_module_statement(
                 env.pre_explode_simplify(&mut connection.connection, project);
                 let connection_arity = env.validate_array_arity(&connection.connection, project);
                 if let Some(connection_arity) = connection_arity
-                    && connection_arity.len() > 0
+                    && !connection_arity.is_empty()
                 {
                     get_error!(
                         connection.coordinate => "Array connections are not yet supported!",
@@ -911,7 +911,7 @@ pub fn explode_unconditional_process_statement(
                             for (left, right) in left_explode.zip(right_explode) {
                                 result.push(
                                     RoutingData::new(left, right).at(&route.coordinate).into()
-                                )
+                                );
                             }
                         }
                     }
@@ -925,7 +925,7 @@ pub fn explode_unconditional_process_statement(
         UnconditionalProcessStatement::RegisterDeclaration(rd) => {
             let arity = ty_arity(&rd.ty, project);
             if arity.is_empty() {
-                result.push(original.clone())
+                result.push(original.clone());
             } else {
                 env.symbols.insert(Rc::clone(&rd.name.value), arity.clone());
                 let names = explode_definition_names(&rd.name.value, &arity, project);
@@ -935,7 +935,7 @@ pub fn explode_unconditional_process_statement(
                         RegisterDeclarationData::new(name.at(&rd.name.coordinate), base.clone())
                             .at(&rd.coordinate)
                             .into()
-                    )
+                    );
                 }
             }
         }
@@ -961,7 +961,7 @@ pub fn explode_unconditional_process_statement(
                                         )
                                         .at(&ri.coordinate)
                                         .into()
-                                    )
+                                    );
                                 }
                             }
                             None => { /* We drop this here */ }
@@ -974,7 +974,7 @@ pub fn explode_unconditional_process_statement(
         UnconditionalProcessStatement::General(g) => result.extend(
             explode_process_statement(g, project, env)
                 .into_iter()
-                .map(|x| x.into())
+                .map(Into::into)
         )
     }
 
@@ -998,7 +998,7 @@ pub fn explode_process_statement(
         ProcessStatement::VariableDeclaration(vd) => {
             let arity = ty_arity(&vd.ty, project);
             if arity.is_empty() {
-                result.push(stmt.clone())
+                result.push(stmt.clone());
             } else {
                 env.symbols.insert(Rc::clone(&vd.name.value), arity.clone());
                 let names = explode_definition_names(&vd.name.value, &arity, project);
@@ -1008,7 +1008,7 @@ pub fn explode_process_statement(
                         VariableDeclarationData::new(name.at(&vd.name.coordinate), base.clone())
                             .at(&vd.coordinate)
                             .into()
-                    )
+                    );
                 }
             }
         }
@@ -1034,7 +1034,7 @@ pub fn explode_process_statement(
                                         )
                                         .at(&vi.coordinate)
                                         .into()
-                                    )
+                                    );
                                 }
                             }
                             None => { /* We drop this here */ }
@@ -1065,7 +1065,7 @@ pub fn explode_process_statement(
                                     VariableAssignmentData::new(left, right)
                                         .at(&va.coordinate)
                                         .into()
-                                )
+                                );
                             }
                         }
                     }
@@ -1097,7 +1097,7 @@ pub fn explode_process_statement(
                                     VariableAssignmentData::new(left, right)
                                         .at(&ra.coordinate)
                                         .into()
-                                )
+                                );
                             }
                         }
                     }
@@ -1112,20 +1112,20 @@ pub fn explode_process_statement(
             let mut clone = i.clone();
             env.pre_explode_simplify(&mut clone.condition, project);
             clone.then = explode_block(&clone.then, project, env);
-            for (con, then) in clone.else_ifs.iter_mut() {
+            for (con, then) in &mut clone.else_ifs {
                 env.pre_explode_simplify(con, project);
                 *then = explode_block(then, project, env);
             }
             if let Some(els) = &mut clone.els {
-                *els = explode_block(&els, project, env);
+                *els = explode_block(els, project, env);
             }
             result.push(clone.into());
         }
         ProcessStatement::MatchStatement(ms) => {
             let mut clone = ms.clone();
             env.pre_explode_simplify(&mut clone.condition, project);
-            for arm in clone.arms.iter_mut() {
-                for cond in arm.conditions.iter_mut() {
+            for arm in &mut clone.arms {
+                for cond in &mut arm.conditions {
                     env.pre_explode_simplify(cond, project);
                 }
                 arm.action = explode_block(&arm.action, project, env);
@@ -1148,7 +1148,7 @@ pub fn explode_block(block: &Block, project: &mut Project, env: &mut ArrayEnviro
         symbols: Default::default()
     };
 
-    for stmt in block.value.iter() {
+    for stmt in &block.value {
         let Attributed { original, attrs } = stmt;
 
         for result in explode_process_statement(original, project, &mut child_env) {

@@ -51,7 +51,7 @@ impl AstNode for ParsedAttribute<'_> {
     fn build_node(self, builder: &mut TreeBuilder, context: &Self::Context) {
         builder.begin_child("Attribute".to_string());
         self.name.build_node(builder, context);
-        for arg in self.args.iter() {
+        for arg in self.args {
             arg.build_node(builder, context);
         }
     }
@@ -104,16 +104,16 @@ impl<T: PartialEq + Eq + Hash + Copy + AstNode<Context = lasso::Rodeo>> AstNode
     }
 
     fn build_node(self, builder: &mut TreeBuilder, context: &Self::Context) {
-        if self.attrs.len() > 0 {
+        if !self.attrs.is_empty() {
             builder.begin("Attributed");
             builder.begin("Attributes");
-            for attr in self.attrs.iter() {
+            for attr in self.attrs {
                 attr.build_node(builder, context);
             }
             builder.end_child();
         }
         self.original.build_node(builder, context);
-        if self.attrs.len() > 0 {
+        if !self.attrs.is_empty() {
             builder.end_child();
         }
     }

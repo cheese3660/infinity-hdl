@@ -16,19 +16,19 @@ pub enum FixedAddressSize {
 }
 
 impl FixedAddressSize {
-    pub fn length(self) -> usize {
+    pub const fn length(self) -> usize {
         match self {
-            FixedAddressSize::FourBitAddress => 16,
-            FixedAddressSize::EightBitAddress => 256,
-            FixedAddressSize::SixteenBitAddress => 65536,
+            Self::FourBitAddress => 16,
+            Self::EightBitAddress => 256,
+            Self::SixteenBitAddress => 65536,
         }
     }
 
-    pub fn count(self) -> u16 {
+    pub const fn count(self) -> u16 {
         match self {
-            FixedAddressSize::FourBitAddress => 4,
-            FixedAddressSize::EightBitAddress => 8,
-            FixedAddressSize::SixteenBitAddress => 16,
+            Self::FourBitAddress => 4,
+            Self::EightBitAddress => 8,
+            Self::SixteenBitAddress => 16,
         }
     }
 }
@@ -44,14 +44,14 @@ impl OneBitRam {
     pub const SELECT_FOR_LOAD: Pin = Pin::create(Input, 2);
     pub const DATA: Pin = Pin::create(Input, 3);
 
-    pub fn new(address_size: FixedAddressSize) -> OneBitRam {
-        OneBitRam {
+    pub const fn new(address_size: FixedAddressSize) -> Self {
+        Self {
             address_size,
             buffer: SmallBitVec::new()
         }
     }
 
-    pub fn new_with_data(address_size: FixedAddressSize, data: impl IntoIterator<Item = bool>) -> OneBitRam {
+    pub fn new_with_data(address_size: FixedAddressSize, data: impl IntoIterator<Item = bool>) -> Self {
         let mut result = Self::new(address_size);
         result.set_all(0, data);
         result
@@ -70,7 +70,7 @@ impl OneBitRam {
 
     pub fn set_all(&mut self, offset: usize, bits: impl IntoIterator<Item = bool>) {
         for (idx, x) in bits.into_iter().enumerate() {
-            self.set(offset + idx, x)
+            self.set(offset + idx, x);
         }
     }
 
@@ -107,7 +107,7 @@ impl ComponentInterface for OneBitRam {
         let mut bytes = vec![0u8; self.buffer.len().div_ceil(8)];
         for (i, bit) in self.buffer.iter().enumerate() {
             if bit {
-                bytes[i/8] |= 1 << (i % 8)
+                bytes[i/8] |= 1 << (i % 8);
             }
         }
         CustomDataBuilder::default()
@@ -152,14 +152,14 @@ impl FourBitRam {
         Pin::create(Input, pin + 3)
     }
 
-    pub fn new(address_size: FixedAddressSize) -> FourBitRam {
-        FourBitRam {
+    pub const fn new(address_size: FixedAddressSize) -> Self {
+        Self {
             address_size,
             buffer: Vec::new()
         }
     }
 
-    pub fn new_with_data(address_size: FixedAddressSize, data: impl IntoIterator<Item = u8>) -> FourBitRam {
+    pub fn new_with_data(address_size: FixedAddressSize, data: impl IntoIterator<Item = u8>) -> Self {
         let mut result = Self::new(address_size);
         result.set_all(0, data);
         result
@@ -188,7 +188,7 @@ impl FourBitRam {
 
     pub fn set_all(&mut self, offset: usize, words: impl IntoIterator<Item = u8>) {
         for (idx, x) in words.into_iter().enumerate() {
-            self.set(offset + idx, x)
+            self.set(offset + idx, x);
         }
     }
 
@@ -278,13 +278,13 @@ impl EightBitRam {
         Pin::create(Input, pin + 3)
     }
 
-    pub fn new(address_size: FixedAddressSize) -> EightBitRam {
-        EightBitRam {
+    pub const fn new(address_size: FixedAddressSize) -> Self {
+        Self {
             address_size,
             buffer: Vec::new()
         }
     }
-    pub fn new_with_data(address_size: FixedAddressSize, data: impl IntoIterator<Item = u8>) -> EightBitRam {
+    pub fn new_with_data(address_size: FixedAddressSize, data: impl IntoIterator<Item = u8>) -> Self {
 
         let mut result = Self::new(address_size);
         result.set_all(0, data);
@@ -390,13 +390,13 @@ impl SixteenBitRam {
         Pin::create(Input, pin + 3)
     }
 
-    pub fn new(address_size: FixedAddressSize) -> SixteenBitRam {
-        SixteenBitRam {
+    pub const fn new(address_size: FixedAddressSize) -> Self {
+        Self {
             address_size,
             buffer: Vec::new()
         }
     }
-    pub fn new_with_data(address_size: FixedAddressSize, data: impl IntoIterator<Item = u16>) -> SixteenBitRam {
+    pub fn new_with_data(address_size: FixedAddressSize, data: impl IntoIterator<Item = u16>) -> Self {
         let mut result = Self::new(address_size);
         result.set_all(0, data);
         result
@@ -498,23 +498,23 @@ impl ResizeableRam {
     pub const WRITE: Pin = Pin::create(Input, 1);
     pub const SELECT_FOR_LOAD: Pin = Pin::create(Input, 2);
 
-    pub fn new(data_bits: u16, addr_bits: u16) -> ResizeableRam {
+    pub fn new(data_bits: u16, addr_bits: u16) -> Self {
         assert!(data_bits <= 64);
         assert!(addr_bits <= 32);
-        ResizeableRam {
+        Self {
             data_bits,
             addr_bits,
             buffer: Vec::new()
         }
     }
 
-    pub fn new_with_data(data_bits: u16, addr_bits: u16, data: impl IntoIterator<Item = u64>) -> ResizeableRam {
+    pub fn new_with_data(data_bits: u16, addr_bits: u16, data: impl IntoIterator<Item = u64>) -> Self {
         let mut result = Self::new(data_bits, addr_bits);
         result.set_all(0, data);
         result
     }
 
-    fn byte_width(&self) -> usize {
+    const fn byte_width(&self) -> usize {
         self.data_bits.div_ceil(8) as usize
     }
 
@@ -635,23 +635,23 @@ impl DualPortRam {
     pub const B_READ: Pin = Pin::create(Input, 3);
     pub const B_WRITE: Pin = Pin::create(Input, 4);
 
-    pub fn new(data_bits: u16, addr_bits: u16) -> DualPortRam {
+    pub fn new(data_bits: u16, addr_bits: u16) -> Self {
         assert!(data_bits <= 64);
         assert!(addr_bits <= 32);
-        DualPortRam {
+        Self {
             data_bits,
             addr_bits,
             buffer: Vec::new()
         }
     }
 
-    pub fn new_with_data(data_bits: u16, addr_bits: u16, data: impl IntoIterator<Item = u64>) -> DualPortRam {
+    pub fn new_with_data(data_bits: u16, addr_bits: u16, data: impl IntoIterator<Item = u64>) -> Self {
         let mut result = Self::new(data_bits, addr_bits);
         result.set_all(0, data);
         result
     }
 
-    fn byte_width(&self) -> usize {
+    const fn byte_width(&self) -> usize {
         self.data_bits.div_ceil(8) as usize
     }
 

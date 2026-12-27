@@ -1,7 +1,7 @@
 ﻿use ihdl_common::pretty::PrettyPrint;
 use infinity_hdl::project::Project;
 
-const SOURCE: &'static str = r#"
+const SOURCE: &str = r#"
 /*
     This is a test module meant specifically to test all possible operations on arrays that could
     lead to their reduction.

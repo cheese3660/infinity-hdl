@@ -23,7 +23,7 @@ pub struct ByteSequence {
 }
 
 impl ByteSequence {
-    pub fn extend(&mut self, other: impl Into<ByteSequence>) {
+    pub fn extend(&mut self, other: impl Into<Self>) {
         let other = other.into();
         self.bytes.extend(other.bytes);
     }
@@ -32,7 +32,7 @@ impl ByteSequence {
 impl From<&[u8]> for ByteSequence {
     fn from(b: &[u8]) -> Self {
         let len = b.len() as i32;
-        let mut start: ByteSequence = len.into();
+        let mut start: Self = len.into();
         start.bytes.extend_from_slice(b);
         start
     }
@@ -80,7 +80,7 @@ impl From<bool> for ByteSequence {
 
 impl From<&str> for ByteSequence {
     fn from(value: &str) -> Self {
-        let mut start: ByteSequence = (value.as_bytes().len() as i32).into();
+        let mut start: Self = (value.len() as i32).into();
         start.bytes.extend_from_slice(value.as_bytes());
         start
     }
@@ -94,7 +94,7 @@ impl From<String> for ByteSequence {
 
 impl From<Color24> for ByteSequence {
     fn from(value: Color24) -> Self {
-        ByteSequence {
+        Self {
             bytes: smallvec! [ value.r, value.g, value.b ]
         }
     }
@@ -102,20 +102,20 @@ impl From<Color24> for ByteSequence {
 
 impl From<Version> for ByteSequence {
     fn from(value: Version) -> Self {
-        let mut a = ByteSequence::from(value.major);
-        a.extend(ByteSequence::from(value.minor));
-        a.extend(ByteSequence::from(value.patch));
-        a.extend(ByteSequence::from(value.revision));
+        let mut a = Self::from(value.major);
+        a.extend(Self::from(value.minor));
+        a.extend(Self::from(value.patch));
+        a.extend(Self::from(value.revision));
         a
     }
 }
 
 impl From<Quaternion<f32>> for ByteSequence {
     fn from(value: Quaternion<f32>) -> Self {
-        let mut a = ByteSequence::from(value.s);
-        a.extend(ByteSequence::from(value.v.x));
-        a.extend(ByteSequence::from(value.v.y));
-        a.extend(ByteSequence::from(value.v.z));
+        let mut a = Self::from(value.s);
+        a.extend(Self::from(value.v.x));
+        a.extend(Self::from(value.v.y));
+        a.extend(Self::from(value.v.z));
         a
     }
 }
@@ -123,22 +123,22 @@ impl From<Quaternion<f32>> for ByteSequence {
 impl From<Fixed> for ByteSequence {
     fn from(value: Fixed) -> Self
     {
-        ByteSequence::from(value.0)
+        Self::from(value.0)
     }
 }
 
 impl From<FixedVec3> for ByteSequence {
     fn from(value: FixedVec3) -> Self {
-        let mut a = ByteSequence::from(value.x);
-        a.extend(ByteSequence::from(value.y));
-        a.extend(ByteSequence::from(value.z));
+        let mut a = Self::from(value.x);
+        a.extend(Self::from(value.y));
+        a.extend(Self::from(value.z));
         a
     }
 }
 
 impl From<Vec<u8>> for ByteSequence {
     fn from(value: Vec<u8>) -> Self {
-        ByteSequence::from(value.as_slice())
+        Self::from(value.as_slice())
     }
 }
 

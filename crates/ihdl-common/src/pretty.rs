@@ -98,30 +98,30 @@ impl PrettyPrint for Rc<str> {
 impl PrettyPrint for ModuleStatement {
     fn to_doc<'a>(&self, alloc: &'a Arena<'a>) -> Doc<'a> {
         match self {
-            ModuleStatement::Error => alloc.text("/* error */"),
-            ModuleStatement::Noop => alloc.text(";"),
-            ModuleStatement::ImportStatement(i) => i.to_doc(alloc),
-            ModuleStatement::PortStatement(p) => p.to_doc(alloc),
-            ModuleStatement::SignalDeclaration(s) => s.to_doc(alloc),
-            ModuleStatement::SignalInitialization(s) => s.to_doc(alloc),
-            ModuleStatement::RoutingStatement(r) => r.to_doc(alloc),
-            ModuleStatement::ConstantStatement(c) => c.to_doc(alloc),
-            ModuleStatement::EntityStatement(e) => e.to_doc(alloc),
-            ModuleStatement::Process(p) => p.to_doc(alloc)
+            Self::Error => alloc.text("/* error */"),
+            Self::Noop => alloc.text(";"),
+            Self::ImportStatement(i) => i.to_doc(alloc),
+            Self::PortStatement(p) => p.to_doc(alloc),
+            Self::SignalDeclaration(s) => s.to_doc(alloc),
+            Self::SignalInitialization(s) => s.to_doc(alloc),
+            Self::RoutingStatement(r) => r.to_doc(alloc),
+            Self::ConstantStatement(c) => c.to_doc(alloc),
+            Self::EntityStatement(e) => e.to_doc(alloc),
+            Self::Process(p) => p.to_doc(alloc)
         }
     }
 }
 impl PrettyPrint for StructuralModuleStatement {
     fn to_doc<'a>(&self, alloc: &'a Arena<'a>) -> Doc<'a> {
         match self {
-            StructuralModuleStatement::Error => alloc.text("/* error */"),
-            StructuralModuleStatement::Noop => alloc.text(";"),
-            StructuralModuleStatement::ImportStatement(i) => i.to_doc(alloc),
-            StructuralModuleStatement::PortStatement(p) => p.to_doc(alloc),
-            StructuralModuleStatement::SignalDeclaration(s) => s.to_doc(alloc),
-            StructuralModuleStatement::SignalInitialization(s) => s.to_doc(alloc),
-            StructuralModuleStatement::RoutingStatement(r) => r.to_doc(alloc),
-            StructuralModuleStatement::EntityStatement(e) => e.to_doc(alloc)
+            Self::Error => alloc.text("/* error */"),
+            Self::Noop => alloc.text(";"),
+            Self::ImportStatement(i) => i.to_doc(alloc),
+            Self::PortStatement(p) => p.to_doc(alloc),
+            Self::SignalDeclaration(s) => s.to_doc(alloc),
+            Self::SignalInitialization(s) => s.to_doc(alloc),
+            Self::RoutingStatement(r) => r.to_doc(alloc),
+            Self::EntityStatement(e) => e.to_doc(alloc)
         }
     }
 }
@@ -169,9 +169,9 @@ impl PrettyPrint for PortDir {
 impl PrettyPrint for SynthType {
     fn to_doc<'a>(&self, alloc: &'a Arena<'a>) -> Doc<'a> {
         match self {
-            SynthType::Base(b) => b.to_doc(alloc),
-            SynthType::Vector(v) => v.to_doc(alloc),
-            SynthType::Array(a) => a.to_doc(alloc)
+            Self::Base(b) => b.to_doc(alloc),
+            Self::Vector(v) => v.to_doc(alloc),
+            Self::Array(a) => a.to_doc(alloc)
         }
     }
 }
@@ -200,7 +200,7 @@ impl<T: PrettyPrint> PrettyPrint for ArrayTypeData<T> {
 impl PrettyPrint for BaseSynthTy {
     fn to_doc<'a>(&self, alloc: &'a Arena<'a>) -> Doc<'a> {
         match self {
-            BaseSynthTy::Bit => alloc.text("bit")
+            Self::Bit => alloc.text("bit")
         }
     }
 }
@@ -220,11 +220,11 @@ impl<T: PrettyPrint> PrettyPrint for VectorTypeData<T> {
 impl PrettyPrint for Expression {
     fn to_doc<'a>(&self, alloc: &'a Arena<'a>) -> Doc<'a> {
         match self {
-            Expression::Primary(p) => p.to_doc(alloc),
-            Expression::Unary(u) => u.to_doc(alloc),
-            Expression::Binary(b) => b.to_doc(alloc),
-            Expression::Ternary(t) => t.to_doc(alloc),
-            Expression::Cast(c) => c.to_doc(alloc)
+            Self::Primary(p) => p.to_doc(alloc),
+            Self::Unary(u) => u.to_doc(alloc),
+            Self::Binary(b) => b.to_doc(alloc),
+            Self::Ternary(t) => t.to_doc(alloc),
+            Self::Cast(c) => c.to_doc(alloc)
         }
     }
 }
@@ -244,10 +244,10 @@ impl Expression {
 impl PrettyPrint for Primary {
     fn to_doc<'a>(&self, alloc: &'a Arena<'a>) -> Doc<'a> {
         match self {
-            Primary::Identifier(i) => i.to_doc(alloc),
-            Primary::Number(n) => n.to_doc(alloc),
-            Primary::String(s) => s.to_doc(alloc),
-            Primary::NoConnect(nc) => docs![alloc, "*"]
+            Self::Identifier(i) => i.to_doc(alloc),
+            Self::Number(n) => n.to_doc(alloc),
+            Self::String(s) => s.to_doc(alloc),
+            Self::NoConnect(nc) => docs![alloc, "*"]
         }
     }
 }
@@ -332,7 +332,7 @@ impl PrettyPrint for BinaryOpData {
 
 impl PrettyPrint for TernaryData {
     fn to_doc<'a>(&self, alloc: &'a Arena<'a>) -> Doc<'a> {
-        let my_prec = TernaryData::PRECENDENCE;
+        let my_prec = Self::PRECENDENCE;
 
         let base = docs![
             alloc,
@@ -361,7 +361,7 @@ impl PrettyPrint for CastData {
     fn to_doc<'a>(&self, alloc: &'a Arena<'a>) -> Doc<'a> {
         docs![
             alloc,
-            self.orig.to_doc_with_prec(alloc, CastData::PRECEDENCE),
+            self.orig.to_doc_with_prec(alloc, Self::PRECEDENCE),
             alloc.line(),
             "as ",
             self.to.to_doc(alloc)
@@ -374,9 +374,9 @@ impl PrettyPrint for CastData {
 impl PrettyPrint for GeneralType {
     fn to_doc<'a>(&self, alloc: &'a Arena<'a>) -> Doc<'a> {
         match self {
-            GeneralType::Base(b) => b.to_doc(alloc),
-            GeneralType::Vector(v) => v.to_doc(alloc),
-            GeneralType::Array(a) => a.to_doc(alloc)
+            Self::Base(b) => b.to_doc(alloc),
+            Self::Vector(v) => v.to_doc(alloc),
+            Self::Array(a) => a.to_doc(alloc)
         }
     }
 }
@@ -384,9 +384,9 @@ impl PrettyPrint for GeneralType {
 impl PrettyPrint for BaseTy {
     fn to_doc<'a>(&self, alloc: &'a Arena<'a>) -> Doc<'a> {
         match self {
-            BaseTy::Number => docs![alloc, "number"],
-            BaseTy::Range => docs![alloc, "range"],
-            BaseTy::Synth(s) => s.to_doc(alloc)
+            Self::Number => docs![alloc, "number"],
+            Self::Range => docs![alloc, "range"],
+            Self::Synth(s) => s.to_doc(alloc)
         }
     }
 }
@@ -457,7 +457,7 @@ impl PrettyPrint for EntityStatementData {
             ": ",
             self.template.to_doc(alloc)
         ];
-        let with_generic = if self.generics.len() > 0 {
+        let with_generic = if !self.generics.is_empty() {
             let generics = alloc.intersperse(
                 self.generics.iter().map(|x| x.to_doc(alloc)),
                 docs![alloc, ",", alloc.line()]
@@ -559,10 +559,10 @@ impl PrettyPrint for ProcessData {
 impl PrettyPrint for UnconditionalProcessStatement {
     fn to_doc<'a>(&self, alloc: &'a Arena<'a>) -> Doc<'a> {
         match self {
-            UnconditionalProcessStatement::Routing(r) => r.to_doc(alloc),
-            UnconditionalProcessStatement::RegisterDeclaration(r) => r.to_doc(alloc),
-            UnconditionalProcessStatement::RegisterInitialization(r) => r.to_doc(alloc),
-            UnconditionalProcessStatement::General(g) => g.to_doc(alloc)
+            Self::Routing(r) => r.to_doc(alloc),
+            Self::RegisterDeclaration(r) => r.to_doc(alloc),
+            Self::RegisterInitialization(r) => r.to_doc(alloc),
+            Self::General(g) => g.to_doc(alloc)
         }
     }
 }
@@ -600,17 +600,17 @@ impl PrettyPrint for RegisterInitializationData {
 impl PrettyPrint for ProcessStatement {
     fn to_doc<'a>(&self, alloc: &'a Arena<'a>) -> Doc<'a> {
         match self {
-            ProcessStatement::Error => alloc.text("/* error */"),
-            ProcessStatement::Empty => alloc.text(";"),
-            ProcessStatement::VariableDeclaration(v) => v.to_doc(alloc),
-            ProcessStatement::VariableInitialization(v) => v.to_doc(alloc),
-            ProcessStatement::ConstantStatement(c) => c.to_doc(alloc),
-            ProcessStatement::VariableAssignment(v) => v.to_doc(alloc),
-            ProcessStatement::RegisterAssignment(r) => r.to_doc(alloc),
-            ProcessStatement::IfStatement(i) => i.to_doc(alloc),
-            ProcessStatement::MatchStatement(m) => m.to_doc(alloc),
-            ProcessStatement::ForLoop(l) => l.to_doc(alloc),
-            ProcessStatement::Block(b) => b.to_doc(alloc)
+            Self::Error => alloc.text("/* error */"),
+            Self::Empty => alloc.text(";"),
+            Self::VariableDeclaration(v) => v.to_doc(alloc),
+            Self::VariableInitialization(v) => v.to_doc(alloc),
+            Self::ConstantStatement(c) => c.to_doc(alloc),
+            Self::VariableAssignment(v) => v.to_doc(alloc),
+            Self::RegisterAssignment(r) => r.to_doc(alloc),
+            Self::IfStatement(i) => i.to_doc(alloc),
+            Self::MatchStatement(m) => m.to_doc(alloc),
+            Self::ForLoop(l) => l.to_doc(alloc),
+            Self::Block(b) => b.to_doc(alloc)
         }
     }
 }
@@ -681,7 +681,7 @@ impl PrettyPrint for IfStatementData {
             self.then.to_doc(alloc)
         ];
 
-        for (cond, els) in self.else_ifs.iter() {
+        for (cond, els) in &self.else_ifs {
             docs = docs![
                 alloc,
                 docs,
@@ -693,7 +693,7 @@ impl PrettyPrint for IfStatementData {
         }
 
         if let Some(els) = &self.els {
-            docs = docs![alloc, docs, "else", alloc.hardline(), els.to_doc(alloc)]
+            docs = docs![alloc, docs, "else", alloc.hardline(), els.to_doc(alloc)];
         };
         docs
     }

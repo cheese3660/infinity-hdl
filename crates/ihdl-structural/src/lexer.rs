@@ -40,11 +40,11 @@ pub enum LexError {
 impl fmt::Display for LexError {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         match self {
-            LexError::UnexpectedCharacter => write!(f, "unexpected character"),
-            LexError::UnterminatedComment => write!(f, "unterminated comment"),
-            LexError::InvalidInteger => write!(f, "invalid integer"),
-            LexError::InvalidBasedString => write!(f, "invalid based string"),
-            LexError::EmptyBasedString => write!(f, "empty based string")
+            Self::UnexpectedCharacter => write!(f, "unexpected character"),
+            Self::UnterminatedComment => write!(f, "unterminated comment"),
+            Self::InvalidInteger => write!(f, "invalid integer"),
+            Self::InvalidBasedString => write!(f, "invalid based string"),
+            Self::EmptyBasedString => write!(f, "empty based string")
         }
     }
 }
