@@ -28,6 +28,20 @@ pub struct BaseParsedTy {
     pub location: Coordinate,
     pub ty: ParsedBaseTypeTy
 }
+
+impl BaseParsedTy {
+    pub fn new(location: Coordinate, ty: ParsedBaseTypeTy) -> Self {
+        Self { location, ty }
+    }
+
+    pub fn free(ty: ParsedBaseTypeTy) -> Self {
+        Self {
+            location: Coordinate::default(),
+            ty
+        }
+    }
+}
+
 impl Deref for BaseParsedTy {
     type Target = ParsedBaseTypeTy;
     fn deref(&self) -> &Self::Target {

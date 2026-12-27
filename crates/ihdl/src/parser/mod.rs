@@ -1,5 +1,6 @@
 ﻿pub mod expression;
 pub mod leaf;
+pub mod types;
 
 use crate::{
     data::{
