@@ -9,7 +9,6 @@ use pretty::{Arena, DocAllocator};
 use ptree::TreeBuilder;
 use std::ops::Deref;
 use strum::{AsRefStr, Display, IntoStaticStr};
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Display, AsRefStr, IntoStaticStr)]
 #[strum(serialize_all = "PascalCase")]
 pub enum ConnType {
@@ -23,6 +22,20 @@ pub struct ConnectionType {
     #[derive_where(skip(EqHashOrd))]
     pub location: Coordinate,
     pub value: ConnType
+}
+
+impl ConnectionType {
+    pub const fn new(location: Coordinate, value: ConnType) -> Self {
+        Self { location, value }
+    }
+
+    /// Create a "free" connection type, i.e. one without a location
+    pub fn free(value: ConnType) -> Self {
+        Self {
+            location: Default::default(),
+            value
+        }
+    }
 }
 
 impl Deref for ConnectionType {

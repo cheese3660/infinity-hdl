@@ -1,4 +1,4 @@
-﻿use std::num::NonZeroU32;
+﻿use std::{fmt::Display, num::NonZeroU32, ops::Range};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct FileId(NonZeroU32);
@@ -69,4 +69,36 @@ pub struct Coordinate {
     pub file: Option<FileId>,
     pub start: u32,
     pub end: u32
+}
+
+impl Display for Coordinate {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        if let Some(i) = self.file {
+            write!(f, "F-{}:", i.0)?;
+        }
+
+        write!(f, "[{}..{}):", self.start, self.end)
+    }
+}
+
+impl chumsky::span::Span for Coordinate {
+    type Context = Option<FileId>;
+    type Offset = u32;
+
+    fn new(file: Self::Context, range: Range<u32>) -> Self {
+        Self {
+            file,
+            start: range.start,
+            end: range.end
+        }
+    }
+    fn context(&self) -> Self::Context {
+        self.file
+    }
+    fn start(&self) -> u32 {
+        self.start
+    }
+    fn end(&self) -> u32 {
+        self.end
+    }
 }

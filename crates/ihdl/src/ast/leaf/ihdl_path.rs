@@ -17,6 +17,19 @@ pub struct IhdlPath<'a> {
     pub terms: &'a [Ident]
 }
 
+impl IhdlPath<'_> {
+    pub fn new(location: Coordinate, terms: &'_ [Ident]) -> IhdlPath<'_> {
+        IhdlPath { location, terms }
+    }
+
+    pub fn free(terms: &'_ [Ident]) -> IhdlPath<'_> {
+        IhdlPath {
+            location: Coordinate::default(),
+            terms
+        }
+    }
+}
+
 impl AstNode for IhdlPath<'_> {
     type Context = lasso::Rodeo;
 

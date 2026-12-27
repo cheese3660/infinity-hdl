@@ -26,6 +26,19 @@ pub struct Direction {
     pub value: Dir
 }
 
+impl Direction {
+    pub const fn new(location: Coordinate, value: Dir) -> Self {
+        Self { location, value }
+    }
+
+    pub fn free(value: Dir) -> Self {
+        Self {
+            location: Coordinate::default(),
+            value
+        }
+    }
+}
+
 impl Deref for Direction {
     type Target = Dir;
     fn deref(&self) -> &Dir {

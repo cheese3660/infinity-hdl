@@ -54,6 +54,7 @@ impl AstNode for ParsedAttribute<'_> {
         for arg in self.args {
             arg.build_node(builder, context);
         }
+        builder.end_child();
     }
 }
 

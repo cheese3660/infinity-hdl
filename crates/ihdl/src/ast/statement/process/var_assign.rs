@@ -39,5 +39,6 @@ impl AstNode for ParsedVarAssign<'_> {
         builder.begin("VariableAssignment");
         self.left.build_node(builder, context);
         self.right.build_node(builder, context);
+        builder.end_child();
     }
 }

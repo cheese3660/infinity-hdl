@@ -39,5 +39,6 @@ impl AstNode for ParsedRoute<'_> {
         builder.begin("Routing");
         self.left.build_node(builder, context);
         self.right.build_node(builder, context);
+        builder.end_child();
     }
 }

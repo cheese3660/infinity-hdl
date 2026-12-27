@@ -27,6 +27,8 @@ Main: process(clk) {
 ```
 
 ```ebnf
+Root := Attributes* Module ;
+
 Module := ModuleDeclaration AttributedModuleStatement* ;
 
 ModuleDeclaration := 'module' Path ';' ;
@@ -46,9 +48,9 @@ ModuleStatement := ImportStatement
 
 ImportStatement := 'import' Path 'as' Ident ';' ;
 
-PortStatement := 'port' Direction Ident ':' SynthType ';' ;
+PortStatement := 'port' Direction Ident ':' Type ';' ;
 
-SignalDeclaration := 'signal' Ident ':' SynthType ';' ;
+SignalDeclaration := 'signal' Ident ':' Type ';' ;
 SignalInitialization := 'signal' Ident ':=' Expression ';' ;
 
 RoutingStatement := Expression ':=' Expression ';' ;
@@ -75,7 +77,7 @@ UnconditionalProcessStatement := RegisterDeclaration
                               |  ProcessStatement
                               ;
 
-RegisterDeclaration := 'reg' Ident ':' SynthType ';' ;
+RegisterDeclaration := 'reg' Ident ':' Type ';' ;
 RegisterInitialization := 'reg' Ident '<-' Expression ';' ;
 
 AttributedProcessStatement := Attributes* ProcessStatement ;
@@ -92,7 +94,7 @@ ProcessStatement := VariableInitialization
                  |  ';'
                  ;
 
-VariableDeclaration := 'var' Ident ':' SynthType ';' ;
+VariableDeclaration := 'var' Ident ':' Type ';' ;
 VariableInitialization := 'var' Ident '=' Expression ';' ;
 
 VariableAssignment := Expression '=' Expression ';' ;
@@ -117,25 +119,22 @@ ArgList := Expression (',' Expression)* ','? ;
 Expression := TernaryExpression ;
 TernaryExpression := PrattExpression ('if' PrattExpression ('else' Expression)?)? ;
 
+(* Alternatives are listed from tightest to loosest binding. Operators in the same alternative share a precedence. *)
+(* Infix operators are left-associative. *)
 PrattExpression := Primary
                 |  '(' Expression ')'
-                |  'buffer' PrattExpression
-                |  'not' PrattExpression
-                |  PrattExpression '[' Expression ']'          (* index, postfix *)
-                |  PrattExpression '..' PrattExpression         (* concat *)
-                |  PrattExpression '||' PrattExpression         (* alias *)
-                |  PrattExpression '+'  PrattExpression
-                |  PrattExpression '-'  PrattExpression
-                |  PrattExpression '*'  PrattExpression
-                |  PrattExpression '/'  PrattExpression
-                |  PrattExpression '%'  PrattExpression
+                |  PrattExpression '[' Expression ']'                     (* index, postfix *)
+                |  PrattExpression 'as' Type                              (* cast, postfix *)
+                |  ('not' | 'buffer') PrattExpression
+                |  PrattExpression ('*' | '/' | '%') PrattExpression
+                |  PrattExpression ('+' | '-') PrattExpression
+                |  PrattExpression '..' PrattExpression                   (* concat *)
                 |  PrattExpression 'and' PrattExpression
-                |  PrattExpression 'or'  PrattExpression
                 |  PrattExpression 'xor' PrattExpression
-                |  PrattExpression '=='  PrattExpression
-                |  PrattExpression '!='  PrattExpression
-                |  PrattExpression ':'   PrattExpression        (* range *)
-                |  PrattExpression 'as' GeneralType             (* cast, postfix *)
+                |  PrattExpression 'or' PrattExpression
+                |  PrattExpression ('==' | '!=') PrattExpression
+                |  PrattExpression '||' PrattExpression                   (* alias *)
+                |  PrattExpression ':' PrattExpression                    (* range *)
                 ;
 
 Primary := Ident
@@ -145,21 +144,15 @@ Primary := Ident
         |  '*'
         ;
 
-SynthType := BaseSynthType
-          |  VectorType(BaseSynthType)
-          |  ArrayType(SynthType)
-          ;
+Type := BaseType
+     |  VectorType
+     |  ArrayType
+     ;
 
-GeneralType := BaseType
-            |  VectorType(BaseType)
-            |  ArrayType(GeneralType)
-            ;
+VectorType := BaseType '[' Expression ']' ;
+ArrayType := '[' Type ';' Expression ']' ;
 
-VectorType(T) := T '[' Expression ']' ;
-ArrayType(T) := '[' T ';' Expression ']' ;
-
-BaseSynthType := 'bit' ;
-BaseType := 'number' | 'range' | BaseSynthType ;
+BaseType := 'bit' | 'number' | 'range' | Ident ;
 
 Direction := 'in' | 'out' | 'inout' ;
 
@@ -174,7 +167,7 @@ BitString := BINARY_STRING | OCTAL_STRING | HEX_STRING ;
 (* BINARY_STRING := b'[01xX_]+' *)
 (* OCTAL_STRING  := o'[0-7xX_]+' *)
 (* HEX_STRING    := x'[0-9a-fA-FxX_]+' *)
-(* STRING        := "([^"\\]|\\.)*")
+(* STRING        := "([^"\\\n]|\\.)*" *)
 (* Comments: '//' to end of line, and nested '/* ... */' block comments. *)
 (* Whitespace is insignificant. *)
 ```

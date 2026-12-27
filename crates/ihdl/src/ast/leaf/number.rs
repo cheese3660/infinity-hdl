@@ -67,6 +67,17 @@ impl Number {
             value: value.try_into().unwrap()
         }
     }
+
+    pub fn free<T>(value: T) -> Self
+    where
+        T: TryInto<IhdlNumber>,
+        T::Error: std::fmt::Debug
+    {
+        Self {
+            location: Coordinate::default(),
+            value: value.try_into().unwrap()
+        }
+    }
 }
 
 impl Display for Number {

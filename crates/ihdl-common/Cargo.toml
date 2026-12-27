@@ -20,5 +20,6 @@ pretty.workspace = true
 itertools.workspace = true
 ihdl-macros.workspace = true
 
+
 [lints]
 workspace = true

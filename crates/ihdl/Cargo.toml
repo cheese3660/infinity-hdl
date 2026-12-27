@@ -18,6 +18,10 @@ ptree.workspace = true
 lasso.workspace = true
 unescape_zero_copy.workspace = true
 strum.workspace = true
+chumsky.workspace = true
+logos.workspace = true
+ariadne.workspace = true
+log = "0.4.35"
 
 [lints]
 workspace = true

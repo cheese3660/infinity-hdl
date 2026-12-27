@@ -18,6 +18,18 @@ pub struct Nil {
     pub location: Coordinate
 }
 
+impl Nil {
+    pub fn new(location: Coordinate) -> Self {
+        Self { location }
+    }
+
+    pub fn free() -> Self {
+        Self {
+            location: Coordinate::default()
+        }
+    }
+}
+
 impl Deref for Nil {
     type Target = ();
     fn deref(&self) -> &() {

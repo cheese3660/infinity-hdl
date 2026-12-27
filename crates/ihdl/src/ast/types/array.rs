@@ -31,10 +31,10 @@ impl AstNode for ParsedArrayType<'_> {
             docs![
                 alloc,
                 alloc.line_(),
-                self.length.to_doc(alloc, context),
+                self.base.to_doc(alloc, context),
                 ";",
                 alloc.line(),
-                self.base.to_doc(alloc, context),
+                self.length.to_doc(alloc, context),
                 alloc.line_()
             ]
             .nest(4),

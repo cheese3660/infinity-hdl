@@ -709,10 +709,14 @@ dependencies = [
 name = "ihdl"
 version = "0.1.0"
 dependencies = [
+ "ariadne",
  "bumpalo",
+ "chumsky",
  "derive-where",
  "ihdl-macros",
  "lasso",
+ "log",
+ "logos",
  "pretty",
  "ptree",
  "strum",

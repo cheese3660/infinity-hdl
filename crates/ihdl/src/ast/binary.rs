@@ -1,14 +1,9 @@
 ﻿use crate::{
-    ast::{
-        AstNode,
-        Doc,
-        expression::ParsedExpression,
-    },
+    ast::{AstNode, Doc, expression::ParsedExpression},
     clone_in::CloneIn,
     data::file::Coordinate,
     utilities::TreeBuilderExtensions,
 };
-use bumpalo::Bump;
 use derive_where::derive_where;
 use pretty::{Arena, DocAllocator, docs};
 use ptree::TreeBuilder;
@@ -108,7 +103,7 @@ impl ParsedBinaryOperation {
 }
 
 /// Represents a binary expression as freshly parsed
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, CloneIn)]
 #[derive_where(PartialEq, Eq, Hash)]
 pub struct ParsedBinary<'a> {
     #[derive_where(skip(EqHashOrd))]
@@ -116,19 +111,6 @@ pub struct ParsedBinary<'a> {
     pub operation: ParsedBinaryOperation,
     pub lhs: ParsedExpression<'a>,
     pub rhs: ParsedExpression<'a>
-}
-
-impl CloneIn for ParsedBinary<'_> {
-    type Cloned<'a> = ParsedBinary<'a>;
-
-    fn clone_in(self, alloc: &Bump) -> ParsedBinary<'_> {
-        ParsedBinary {
-            location: self.location,
-            operation: self.operation,
-            lhs: self.lhs.clone_in(alloc),
-            rhs: self.rhs.clone_in(alloc)
-        }
-    }
 }
 
 impl AstNode for ParsedBinary<'_> {
