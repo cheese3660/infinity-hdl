@@ -4,11 +4,12 @@ use crate::{
     ast::{
         AstNode,
         Doc,
-        binary::parsed::ParsedBinary,
-        primary::{PRIMARY_PRECEDENCE, parsed::ParsedPrimary},
-        ternary::{TERNARY_PRECEDENCE, parsed::ParsedTernary},
-        unary::parsed::ParsedUnary,
+        binary::ParsedBinary,
+        primary::{PRIMARY_PRECEDENCE, ParsedPrimary},
+        ternary::{TERNARY_PRECEDENCE, ParsedTernary},
+        unary::ParsedUnary,
     },
+    clone_in::CloneIn,
     data::file::Coordinate,
 };
 use bumpalo::Bump;
@@ -24,24 +25,7 @@ pub enum ParsedExpression<'a> {
 }
 
 impl ParsedExpression<'_> {
-    pub fn clone_in(self, alloc: &Bump) -> ParsedExpression<'_> {
-        match self {
-            ParsedExpression::Primary(primary) => {
-                ParsedExpression::Primary(primary.clone_in(alloc))
-            }
-            ParsedExpression::Unary(unary) => {
-                ParsedExpression::Unary(alloc.alloc_with(|| unary.clone_in(alloc)))
-            }
-            ParsedExpression::Binary(binary) => {
-                ParsedExpression::Binary(alloc.alloc_with(|| binary.clone_in(alloc)))
-            }
-            ParsedExpression::Ternary(ternary) => {
-                ParsedExpression::Ternary(alloc.alloc_with(|| ternary.clone_in(alloc)))
-            }
-        }
-    }
-
-    pub fn precedence(self) -> u16 {
+    pub const fn precedence(self) -> u16 {
         match self {
             ParsedExpression::Primary(_) => PRIMARY_PRECEDENCE,
             ParsedExpression::Unary(u) => u.operation.precedence(),
@@ -62,6 +46,27 @@ impl ParsedExpression<'_> {
             docs![alloc, "(", doc, ")"]
         } else {
             doc
+        }
+    }
+}
+
+impl CloneIn for ParsedExpression<'_> {
+    type Cloned<'a> = ParsedExpression<'a>;
+
+    fn clone_in(self, alloc: &Bump) -> ParsedExpression<'_> {
+        match self {
+            ParsedExpression::Primary(primary) => {
+                ParsedExpression::Primary(primary.clone_in(alloc))
+            }
+            ParsedExpression::Unary(unary) => {
+                ParsedExpression::Unary(unary.clone_in(alloc))
+            }
+            ParsedExpression::Binary(binary) => {
+                ParsedExpression::Binary(binary.clone_in(alloc))
+            }
+            ParsedExpression::Ternary(ternary) => {
+                ParsedExpression::Ternary(ternary.clone_in(alloc))
+            }
         }
     }
 }

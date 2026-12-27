@@ -64,7 +64,7 @@ impl FileCache {
     }
 }
 
-#[derive(Default, Debug, Clone, Copy)]
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Coordinate {
     pub file: Option<FileId>,
     pub start: u32,

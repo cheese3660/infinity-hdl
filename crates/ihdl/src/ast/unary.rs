@@ -2,16 +2,20 @@
     ast::{
         AstNode,
         Doc,
-        expression::parsed::ParsedExpression,
-        unary::{BUFFER_PRECEDENCE, NOT_PRECEDENCE}
+        expression::ParsedExpression
     },
+    clone_in::CloneIn,
     data::file::Coordinate,
+    utilities::TreeBuilderExtensions,
 };
 use bumpalo::Bump;
+use derive_where::derive_where;
 use pretty::{Arena, DocAllocator, docs};
 use ptree::TreeBuilder;
-use std::hash::{Hash, Hasher};
 use strum::{AsRefStr, Display, IntoStaticStr};
+
+pub const NOT_PRECEDENCE: u16 = 85;
+pub const BUFFER_PRECEDENCE: u16 = 85;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Display, AsRefStr, IntoStaticStr)]
 #[strum(serialize_all = "PascalCase")]
@@ -37,34 +41,23 @@ impl UnaryOperation {
 }
 
 #[derive(Debug, Clone, Copy)]
+#[derive_where(PartialEq, Eq, Hash)]
 pub struct ParsedUnary<'a> {
+    #[derive_where(skip(EqHashOrd))]
     pub location: Coordinate,
     pub operation: UnaryOperation,
     pub operand: ParsedExpression<'a>
 }
 
-impl ParsedUnary<'_> {
-    pub fn clone_in(self, alloc: &Bump) -> ParsedUnary<'_> {
+impl CloneIn for ParsedUnary<'_> {
+    type Cloned<'a> = ParsedUnary<'a>;
+
+    fn clone_in(self, alloc: &Bump) -> ParsedUnary<'_> {
         ParsedUnary {
             location: self.location,
             operation: self.operation,
             operand: self.operand.clone_in(alloc)
         }
-    }
-}
-
-impl PartialEq for ParsedUnary<'_> {
-    fn eq(&self, other: &Self) -> bool {
-        self.operation == other.operation && self.operand == other.operand
-    }
-}
-
-impl Eq for ParsedUnary<'_> {}
-
-impl Hash for ParsedUnary<'_> {
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        self.operation.hash(state);
-        self.operand.hash(state);
     }
 }
 
@@ -89,7 +82,7 @@ impl AstNode for ParsedUnary<'_> {
     }
 
     fn build_node(self, builder: &mut TreeBuilder, context: &Self::Context) {
-        builder.begin_child(self.operation.to_string());
+        builder.begin(self.operation);
         self.operand.build_node(builder, context);
         builder.end_child();
     }

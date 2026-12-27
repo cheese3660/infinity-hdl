@@ -1,44 +1,21 @@
 ﻿use crate::{
     ast::{AstNode, Doc},
     data::file::Coordinate,
+    utilities::TreeBuilderExtensions,
 };
+use derive_where::derive_where;
+use ihdl_macros::CloneIn;
 use pretty::{Arena, DocAllocator};
 use ptree::TreeBuilder;
-use std::{
-    cmp::Ordering,
-    hash::{Hash, Hasher},
-    ops::Deref
-};
+use std::ops::Deref;
 
 /// A nil value, also known as no-connect, represented as `*`
-#[derive(Default, Copy, Clone, Debug)]
+#[derive(Default, Copy, Clone, Debug, CloneIn)]
+#[derive_where(PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Nil {
     // Where the nil value is located
+    #[derive_where(skip(EqHashOrd))]
     pub location: Coordinate
-}
-
-impl PartialEq for Nil {
-    fn eq(&self, other: &Self) -> bool {
-        true
-    }
-}
-
-impl Eq for Nil {}
-
-impl PartialOrd for Nil {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(Ordering::Equal)
-    }
-}
-
-impl Ord for Nil {
-    fn cmp(&self, other: &Self) -> Ordering {
-        Ordering::Equal
-    }
-}
-
-impl Hash for Nil {
-    fn hash<H: Hasher>(&self, state: &mut H) {}
 }
 
 impl Deref for Nil {
@@ -60,6 +37,6 @@ impl AstNode for Nil {
     }
 
     fn build_node(self, builder: &mut TreeBuilder, context: &Self::Context) {
-        builder.add_empty_child("nil".to_string());
+        builder.leaf("nil");
     }
 }

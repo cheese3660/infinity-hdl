@@ -1,10 +1,13 @@
 ﻿use crate::{
     ast::{AstNode, Doc, leaf::ident::Ident},
     data::file::Coordinate,
+    utilities::TreeBuilderExtensions,
 };
+use derive_where::derive_where;
+use ihdl_macros::CloneIn;
 use pretty::{Arena, DocAllocator};
 use ptree::TreeBuilder;
-use std::{hash::Hash, ops::Deref};
+use std::ops::Deref;
 use strum::{AsRefStr, Display, IntoStaticStr};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Display, AsRefStr, IntoStaticStr)]
@@ -18,25 +21,13 @@ pub enum ParsedBaseTypeTy {
 
 /// The base type from a parse tree
 /// This would be in leaves, but at some
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, CloneIn)]
+#[derive_where(PartialEq, Eq, Hash)]
 pub struct BaseParsedTy {
+    #[derive_where(skip(EqHashOrd))]
     pub location: Coordinate,
     pub ty: ParsedBaseTypeTy
 }
-impl PartialEq<BaseParsedTy> for BaseParsedTy {
-    fn eq(&self, other: &BaseParsedTy) -> bool {
-        self.ty == other.ty
-    }
-}
-
-impl Eq for BaseParsedTy {}
-
-impl Hash for BaseParsedTy {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        self.ty.hash(state);
-    }
-}
-
 impl Deref for BaseParsedTy {
     type Target = ParsedBaseTypeTy;
     fn deref(&self) -> &Self::Target {
@@ -63,13 +54,13 @@ impl AstNode for BaseParsedTy {
     fn build_node(self, builder: &mut TreeBuilder, context: &Self::Context) {
         match self.ty {
             ParsedBaseTypeTy::Bit => {
-                builder.add_empty_child("Bit".to_string());
+                builder.leaf("Bit");
             }
             ParsedBaseTypeTy::Number => {
-                builder.add_empty_child("Number".to_string());
+                builder.leaf("Number");
             }
             ParsedBaseTypeTy::Range => {
-                builder.add_empty_child("Range".to_string());
+                builder.leaf("Range");
             }
             ParsedBaseTypeTy::Named(n) => n.build_node(builder, context)
         }

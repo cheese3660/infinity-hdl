@@ -1,48 +1,26 @@
 ﻿use crate::{
     ast::{AstNode, Doc},
     data::{file::Coordinate, number::IhdlNumber},
+    utilities::TreeBuilderExtensions,
 };
+use derive_where::derive_where;
+use ihdl_macros::CloneIn;
 use pretty::{Arena, DocAllocator};
 use ptree::TreeBuilder;
 use std::{
-    cmp::Ordering,
     fmt::{Display, Formatter},
-    hash::{Hash, Hasher},
     ops::Deref
 };
 
-#[derive(Copy, Clone, Debug)]
+#[derive(Copy, Clone, Debug, CloneIn)]
 /// A number leaf node in IHDL
+#[derive_where(PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Number {
     /// Where the number is located
+    #[derive_where(skip(EqHashOrd))]
     pub location: Coordinate,
     /// What the actual value of the number is
     pub value: IhdlNumber
-}
-
-impl PartialEq for Number {
-    fn eq(&self, other: &Self) -> bool {
-        self.value == other.value
-    }
-}
-impl Eq for Number {}
-
-impl PartialOrd for Number {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        self.value.partial_cmp(&other.value)
-    }
-}
-
-impl Ord for Number {
-    fn cmp(&self, other: &Self) -> Ordering {
-        self.value.cmp(&other.value)
-    }
-}
-
-impl Hash for Number {
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        self.value.hash(state);
-    }
 }
 
 impl Deref for Number {
@@ -108,6 +86,6 @@ impl AstNode for Number {
     }
 
     fn build_node(self, builder: &mut TreeBuilder, _: &Self::Context) {
-        builder.add_empty_child(format!("{self}"));
+        builder.leaf(self);
     }
 }

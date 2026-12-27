@@ -1,4 +1,5 @@
-﻿use bumpalo::Bump;
+﻿use crate::clone_in::CloneIn;
+use bumpalo::Bump;
 use std::{
     fmt::{Display, Formatter},
     hash::{Hash, Hasher},
@@ -349,27 +350,6 @@ impl<'alloc> BitString<'alloc> {
         }
     }
 
-    /// Clone this bitstring into another arena.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use ihdl::data::bitstring::BitString;
-    /// # use bumpalo::Bump;
-    /// # let alloc = Bump::new();
-    /// # let alloc2 = Bump::new();
-    ///
-    /// let original = BitString::from_hex("1F", &alloc);
-    /// let cloned = original.clone_in(&alloc2);
-    /// assert_eq!(original, cloned);
-    pub fn clone_in(self, alloc: &Bump) -> BitString<'_> {
-        BitString {
-            len: self.len,
-            dont_care: alloc.alloc_slice_copy(self.dont_care),
-            bits: alloc.alloc_slice_copy(self.bits)
-        }
-    }
-
     /// Get the bit at index `bit` w/ the LSB at 0, returning `None` for don't care values.
     ///
     /// # Examples
@@ -397,7 +377,7 @@ impl<'alloc> BitString<'alloc> {
     /// let test = BitString::from_hex("67", &alloc);
     /// test.at(43);
     /// ```
-    pub fn at(self, bit: usize) -> Option<bool> {
+    pub const fn at(self, bit: usize) -> Option<bool> {
         if bit >= self.len {
             panic!("Index out of bounds");
         }
@@ -787,7 +767,7 @@ impl<'alloc> BitString<'alloc> {
     /// assert!(BitString::from_hex("45", &alloc).matches(BitString::from_hex("4X", &alloc)));
     /// assert!(BitString::from_hex("4A", &alloc).matches(BitString::from_hex("4X", &alloc)));
     /// ```
-    pub fn matches(self, other: BitString) -> bool {
+    pub const fn matches(self, other: BitString) -> bool {
         if self.len != other.len {
             return false;
         }
@@ -800,12 +780,15 @@ impl<'alloc> BitString<'alloc> {
         let word_bits = usize::BITS as usize;
         let full_words = self.len / word_bits;
 
-        for i in 0..full_words {
+        let mut i = 0;
+
+        while i < full_words {
             let care = !(self.dont_care[i] | other.dont_care[i]);
             // If there is an difference in any bit we care about bail
             if ((self.bits[i] ^ other.bits[i]) & care) != 0 {
                 return false;
             }
+            i += 1;
         }
 
         let rem = self.len % word_bits;
@@ -918,7 +901,7 @@ impl<'alloc> BitString<'alloc> {
     }
 
     /// Create an iterator that iterates over this bitstring efficiently.
-    pub fn iter(self) -> BitStringIter<'alloc> {
+    pub const fn iter(self) -> BitStringIter<'alloc> {
         BitStringIter {
             bs: self,
             cur_remaining: 0,
@@ -930,8 +913,34 @@ impl<'alloc> BitString<'alloc> {
     }
 
     /// Get the length of this bitstring
-    pub fn len(self) -> usize {
+    pub const fn len(self) -> usize {
         self.len
+    }
+}
+
+impl CloneIn for BitString<'_> {
+    type Cloned<'a> = BitString<'a>;
+
+    /// Clone this bitstring into another arena.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use ihdl::data::bitstring::BitString;
+    /// # use ihdl::clone_in::CloneIn;
+    /// # use bumpalo::Bump;
+    /// # let alloc = Bump::new();
+    /// # let alloc2 = Bump::new();
+    ///
+    /// let original = BitString::from_hex("1F", &alloc);
+    /// let cloned = original.clone_in(&alloc2);
+    /// assert_eq!(original, cloned);
+    fn clone_in(self, alloc: &Bump) -> BitString<'_> {
+        BitString {
+            len: self.len,
+            dont_care: alloc.alloc_slice_copy(self.dont_care),
+            bits: alloc.alloc_slice_copy(self.bits)
+        }
     }
 }
 

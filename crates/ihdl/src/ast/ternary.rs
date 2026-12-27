@@ -1,46 +1,36 @@
 ﻿use crate::{
-    ast::{AstNode, Doc, expression::parsed::ParsedExpression, ternary::TERNARY_PRECEDENCE},
+    ast::{AstNode, Doc, expression::ParsedExpression},
+    clone_in::CloneIn,
     data::file::Coordinate,
+    utilities::TreeBuilderExtensions,
 };
 use bumpalo::Bump;
+use derive_where::derive_where;
 use pretty::{Arena, DocAllocator, docs};
 use ptree::TreeBuilder;
-use std::hash::{Hash, Hasher};
+
+pub const TERNARY_PRECEDENCE: u16 = 10;
 
 #[derive(Debug, Clone, Copy)]
+#[derive_where(PartialEq, Eq, Hash)]
 pub struct ParsedTernary<'a> {
+    #[derive_where(skip(EqHashOrd))]
     pub location: Coordinate,
     pub on_true: ParsedExpression<'a>,
     pub condition: ParsedExpression<'a>,
     pub on_false: Option<ParsedExpression<'a>>
 }
 
-impl ParsedTernary<'_> {
-    pub fn clone_in(self, alloc: &Bump) -> ParsedTernary<'_> {
+impl CloneIn for ParsedTernary<'_> {
+    type Cloned<'a> = ParsedTernary<'a>;
+
+    fn clone_in(self, alloc: &Bump) -> ParsedTernary<'_> {
         ParsedTernary {
             location: self.location,
             on_true: self.on_true.clone_in(alloc),
             condition: self.condition.clone_in(alloc),
             on_false: self.on_false.map(|x| x.clone_in(alloc))
         }
-    }
-}
-
-impl PartialEq for ParsedTernary<'_> {
-    fn eq(&self, other: &Self) -> bool {
-        self.on_true == other.on_true
-            && self.condition == other.condition
-            && self.on_false == other.on_false
-    }
-}
-
-impl Eq for ParsedTernary<'_> {}
-
-impl Hash for ParsedTernary<'_> {
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        self.on_true.hash(state);
-        self.condition.hash(state);
-        self.on_false.hash(state);
     }
 }
 
@@ -77,13 +67,13 @@ impl AstNode for ParsedTernary<'_> {
     }
 
     fn build_node(self, builder: &mut TreeBuilder, context: &Self::Context) {
-        builder.begin_child("Select".to_string());
+        builder.begin("Select");
         self.on_true.build_node(builder, context);
-        builder.begin_child("If".to_string());
+        builder.begin("If");
         self.condition.build_node(builder, context);
         builder.end_child();
         if let Some(x) = &self.on_false {
-            builder.begin_child("Else".to_string());
+            builder.begin("Else");
             x.build_node(builder, context);
             builder.end_child();
         }

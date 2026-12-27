@@ -1,32 +1,28 @@
 ﻿use crate::{
     ast::{AstNode, Doc},
+    clone_in::CloneIn,
     data::{bitstring::BitString, file::Coordinate},
+    utilities::TreeBuilderExtensions,
 };
-use bumpalo::Bump;
+use derive_where::derive_where;
 use pretty::{Arena, DocAllocator};
 use ptree::TreeBuilder;
 use std::{
     fmt::{Display, Formatter},
-    hash::{Hash, Hasher},
-    ops::Deref
+    ops::Deref,
 };
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, CloneIn)]
+#[derive_where(PartialEq, Eq, Hash)]
 pub struct BString<'a> {
+    #[derive_where(skip(EqHashOrd))]
     pub location: Coordinate,
     pub value: BitString<'a>
 }
 
 impl<'a> BString<'a> {
-    pub fn new(location: Coordinate, value: BitString<'a>) -> BString<'a> {
+    pub const fn new(location: Coordinate, value: BitString<'a>) -> BString<'a> {
         BString { location, value }
-    }
-
-    pub fn clone_in(self, alloc: &Bump) -> BString<'_> {
-        BString {
-            location: self.location,
-            value: self.value.clone_in(alloc)
-        }
     }
 }
 
@@ -42,19 +38,6 @@ impl<'a> From<BString<'a>> for BitString<'a> {
     }
 }
 
-impl PartialEq for BString<'_> {
-    fn eq(&self, other: &Self) -> bool {
-        self.value == other.value
-    }
-}
-
-impl<'a> Eq for BString<'a> {}
-
-impl<'a> Hash for BString<'a> {
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        self.value.hash(state);
-    }
-}
 impl<'a> Deref for BString<'a> {
     type Target = BitString<'a>;
     fn deref(&self) -> &Self::Target {
@@ -79,6 +62,6 @@ impl AstNode for BString<'_> {
     }
 
     fn build_node(self, builder: &mut TreeBuilder, _: &Self::Context) {
-        builder.add_empty_child(format!("b'{self}'"));
+        builder.leaf(format_args!("b'{self}'"));
     }
 }

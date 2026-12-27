@@ -8,10 +8,11 @@ authors.workspace = true
 keywords.workspace = true
 categories.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 
 [dependencies]
 bumpalo.workspace = true
+derive-where.workspace = true
+ihdl-macros.workspace = true
 pretty.workspace = true
 ptree.workspace = true
 lasso.workspace = true

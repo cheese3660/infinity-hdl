@@ -13,11 +13,14 @@ use crate::{
             number::Number,
         },
     },
+    clone_in::CloneIn,
     data::{bitstring::BitString, file::Coordinate, number::IhdlNumber},
 };
 use bumpalo::Bump;
 use pretty::Arena;
 use ptree::TreeBuilder;
+
+pub const PRIMARY_PRECEDENCE: u16 = 100;
 
 /// A primary node in the parsed expression tree
 ///
@@ -32,11 +35,15 @@ pub enum ParsedPrimary<'a> {
 }
 
 impl ParsedPrimary<'_> {
-    pub fn nil(location: Coordinate) -> ParsedPrimary<'static> {
+    pub const fn nil(location: Coordinate) -> ParsedPrimary<'static> {
         ParsedPrimary::Nil(Nil { location })
     }
+}
 
-    pub fn clone_in(self, alloc: &Bump) -> ParsedPrimary<'_> {
+impl CloneIn for ParsedPrimary<'_> {
+    type Cloned<'a> = ParsedPrimary<'a>;
+
+    fn clone_in(self, alloc: &Bump) -> ParsedPrimary<'_> {
         match self {
             ParsedPrimary::BitString(b) => ParsedPrimary::BitString(b.clone_in(alloc)),
             ParsedPrimary::Reference(r) => ParsedPrimary::Reference(r),

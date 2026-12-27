@@ -1,18 +1,20 @@
 ﻿use crate::{
     ast::{AstNode, Doc},
     data::{file::Coordinate, string::StringId},
+    utilities::TreeBuilderExtensions,
 };
+use derive_where::derive_where;
+use ihdl_macros::CloneIn;
 use pretty::{Arena, DocAllocator};
 use ptree::TreeBuilder;
-use std::{
-    cmp::Ordering,
-    hash::{Hash, Hasher},
-    ops::Deref
-};
+use std::ops::Deref;
+
 /// An string node
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, CloneIn)]
+#[derive_where(PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct IhdlString {
     /// The location of this identifier
+    #[derive_where(skip(EqHashOrd))]
     pub location: Coordinate,
     /// What the actual string is as a string id
     pub value: StringId
@@ -29,7 +31,7 @@ impl IhdlString {
             value: hasher.get(name).unwrap()
         }
     }
-    pub fn new(location: Coordinate, value: StringId) -> IhdlString {
+    pub const fn new(location: Coordinate, value: StringId) -> IhdlString {
         IhdlString { location, value }
     }
 }
@@ -43,32 +45,6 @@ impl From<StringId> for IhdlString {
 impl From<IhdlString> for StringId {
     fn from(value: IhdlString) -> Self {
         value.value
-    }
-}
-
-impl PartialEq for IhdlString {
-    fn eq(&self, other: &Self) -> bool {
-        self.value == other.value
-    }
-}
-
-impl Eq for IhdlString {}
-
-impl PartialOrd for IhdlString {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        self.value.partial_cmp(&other.value)
-    }
-}
-
-impl Ord for IhdlString {
-    fn cmp(&self, other: &Self) -> Ordering {
-        self.value.cmp(&other.value)
-    }
-}
-
-impl Hash for IhdlString {
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        self.value.hash(state);
     }
 }
 
@@ -92,6 +68,6 @@ impl AstNode for IhdlString {
 
     fn build_node(self, builder: &mut TreeBuilder, context: &Self::Context) {
         let str = context[self.value].escape_debug();
-        builder.add_empty_child(format!("\"{str}\""));
+        builder.leaf(format_args!("\"{str}\""));
     }
 }

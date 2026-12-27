@@ -58,10 +58,10 @@ pub enum ModuleStatement {
 impl Locatable for ModuleStatement {
     fn location(&self) -> Coordinate {
         match self {
-            ModuleStatement::Error => Coordinate::default(),
-            ModuleStatement::ImportStatement(i) => i.location(),
-            ModuleStatement::PortStatement(p) => p.location(),
-            ModuleStatement::SignalDeclaration(s) => s.location(),
+            Self::Error => Coordinate::default(),
+            Self::ImportStatement(i) => i.location(),
+            Self::PortStatement(p) => p.location(),
+            Self::SignalDeclaration(s) => s.location(),
             ModuleStatement::SignalInitialization(i) => i.location(),
             ModuleStatement::RoutingStatement(r) => r.location(),
             ModuleStatement::ConstantStatement(c) => c.location(),

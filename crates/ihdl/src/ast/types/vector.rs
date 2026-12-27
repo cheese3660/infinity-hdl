@@ -1,41 +1,20 @@
 ﻿use crate::{
-    ast::{AstNode, Doc, expression::parsed::ParsedExpression, types::base::parsed::BaseParsedTy},
+    ast::{AstNode, Doc, expression::ParsedExpression, types::base::BaseParsedTy},
+    clone_in::CloneIn,
     data::file::Coordinate,
+    utilities::TreeBuilderExtensions,
 };
-use bumpalo::Bump;
+use derive_where::derive_where;
 use pretty::{Arena, docs};
 use ptree::TreeBuilder;
-use std::hash::{Hash, Hasher};
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, CloneIn)]
+#[derive_where(PartialEq, Eq, Hash)]
 pub struct ParsedVectorType<'a> {
+    #[derive_where(skip(EqHashOrd))]
     pub location: Coordinate,
     pub base: BaseParsedTy,
     pub bounds: ParsedExpression<'a>
-}
-impl ParsedVectorType<'_> {
-    pub fn clone_in(self, alloc: &Bump) -> ParsedVectorType<'_> {
-        ParsedVectorType {
-            location: self.location,
-            base: self.base,
-            bounds: self.bounds.clone_in(alloc)
-        }
-    }
-}
-
-impl PartialEq for ParsedVectorType<'_> {
-    fn eq(&self, other: &Self) -> bool {
-        self.base == other.base && self.bounds == other.bounds
-    }
-}
-
-impl Eq for ParsedVectorType<'_> {}
-
-impl Hash for ParsedVectorType<'_> {
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        self.base.hash(state);
-        self.bounds.hash(state);
-    }
 }
 
 impl AstNode for ParsedVectorType<'_> {
@@ -56,7 +35,7 @@ impl AstNode for ParsedVectorType<'_> {
     }
 
     fn build_node(self, builder: &mut TreeBuilder, context: &Self::Context) {
-        builder.begin_child("Vector".to_string());
+        builder.begin("Vector");
         self.base.build_node(builder, context);
         self.bounds.build_node(builder, context);
         builder.end_child();
