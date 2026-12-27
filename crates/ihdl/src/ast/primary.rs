@@ -147,7 +147,7 @@ macro_rules! reference {
         $crate::ast::expression::ParsedExpression::Primary(
             $crate::ast::primary::ParsedPrimary::Reference($name)
         )
-    }
+    };
 }
 pub use reference;
 
@@ -155,9 +155,12 @@ pub use reference;
 macro_rules! number_literal {
     ($number:pat) => {
         $crate::ast::expression::ParsedExpression::Primary(
-            $crate::ast::primary::ParsedPrimary::Number($number)
+            $crate::ast::primary::ParsedPrimary::Number($crate::ast::leaf::number::Number {
+                value: $number,
+                ..
+            })
         )
-    }
+    };
 }
 pub use number_literal;
 
@@ -167,7 +170,7 @@ macro_rules! string_literal {
         $crate::ast::expression::ParsedExpression::Primary(
             $crate::ast::primary::ParsedPrimary::String($string)
         )
-    }
+    };
 }
 pub use string_literal;
 
@@ -177,7 +180,7 @@ macro_rules! bstring_literal {
         $crate::ast::expression::ParsedExpression::Primary(
             $crate::ast::primary::ParsedPrimary::BitString($bstring)
         )
-    }
+    };
 }
 pub use bstring_literal;
 
@@ -187,6 +190,6 @@ macro_rules! nil_literal {
         $crate::ast::expression::ParsedExpression::Primary(
             $crate::ast::primary::ParsedPrimary::Nil(_)
         )
-    }
+    };
 }
 pub use nil_literal;
