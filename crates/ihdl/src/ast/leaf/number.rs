@@ -30,7 +30,7 @@ impl Deref for Number {
     }
 }
 
-// We want conversions to and fro regular number types for the ease if use
+// We want conversions to and fro regular number types for the ease of use
 
 macro_rules! impl_number_conversions {
     ($($t:ty),* $(,)?) => {

@@ -6,7 +6,7 @@ use crate::{
         Doc,
         binary::ParsedBinary,
         primary::{PRIMARY_PRECEDENCE, ParsedPrimary},
-        ternary::{TERNARY_PRECEDENCE, ParsedTernary},
+        ternary::{ParsedTernary, TERNARY_PRECEDENCE},
         unary::ParsedUnary,
     },
     clone_in::CloneIn,
@@ -30,7 +30,7 @@ impl ParsedExpression<'_> {
             ParsedExpression::Primary(_) => PRIMARY_PRECEDENCE,
             ParsedExpression::Unary(u) => u.operation.precedence(),
             ParsedExpression::Binary(b) => b.operation.precedence(),
-            ParsedExpression::Ternary(t) => TERNARY_PRECEDENCE
+            ParsedExpression::Ternary(_) => TERNARY_PRECEDENCE
         }
     }
 
@@ -58,15 +58,9 @@ impl CloneIn for ParsedExpression<'_> {
             ParsedExpression::Primary(primary) => {
                 ParsedExpression::Primary(primary.clone_in(alloc))
             }
-            ParsedExpression::Unary(unary) => {
-                ParsedExpression::Unary(unary.clone_in(alloc))
-            }
-            ParsedExpression::Binary(binary) => {
-                ParsedExpression::Binary(binary.clone_in(alloc))
-            }
-            ParsedExpression::Ternary(ternary) => {
-                ParsedExpression::Ternary(ternary.clone_in(alloc))
-            }
+            ParsedExpression::Unary(unary) => ParsedExpression::Unary(unary.clone_in(alloc)),
+            ParsedExpression::Binary(binary) => ParsedExpression::Binary(binary.clone_in(alloc)),
+            ParsedExpression::Ternary(ternary) => ParsedExpression::Ternary(ternary.clone_in(alloc))
         }
     }
 }

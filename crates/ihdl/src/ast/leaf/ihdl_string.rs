@@ -9,7 +9,7 @@ use pretty::{Arena, DocAllocator};
 use ptree::TreeBuilder;
 use std::ops::Deref;
 
-/// An string node
+/// A string node
 #[derive(Debug, Clone, Copy, CloneIn)]
 #[derive_where(PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct IhdlString {
@@ -21,11 +21,7 @@ pub struct IhdlString {
 }
 
 impl IhdlString {
-    pub fn new_from(
-        location: Coordinate,
-        name: impl AsRef<str>,
-        hasher: &lasso::Rodeo
-    ) -> Self {
+    pub fn new_from(location: Coordinate, name: impl AsRef<str>, hasher: &lasso::Rodeo) -> Self {
         Self {
             location,
             value: hasher.get(name).unwrap()
