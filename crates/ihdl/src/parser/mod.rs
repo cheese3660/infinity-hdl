@@ -2,6 +2,7 @@
 pub mod expression;
 pub mod leaf;
 pub mod types;
+pub mod statement;
 
 use crate::{
     data::{
